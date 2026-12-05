@@ -151,6 +151,16 @@ runs `yasbc reload` only when you click **Reload YASB**. It sends nothing over t
 - To show settings of your own choosing first, see [List entries of your own](AUTHORS.md#list-entries-of-your-own).
 - To make your own addon show its settings in the panel, see the [guide for addon authors](AUTHORS.md).
 
+## More for YASB
+
+- [YASB](https://github.com/amnweb/yasb): the status bar for Windows that these addons run on.
+- [yasb-addons](https://github.com/amnweb/yasb-addons): the official collection of YASB addons.
+- [Catelier](https://github.com/avodahrwx/catelier): a Catppuccin bar for YASB 3, with its Purrlescence theme, Taboret
+  layout and widgets for komorebi and GlazeWM. It comes with Prefs, Displays and Drives.
+- [Displays](https://github.com/avodahrwx/yasb-addons-displays): switch between Extended, Mirrored and one monitor
+  alone, and set each monitor's brightness and contrast.
+- [Drives](https://github.com/avodahrwx/yasb-addons-drives): how full your drives are and how healthy each disk is.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
