@@ -12,9 +12,10 @@ import "prefs-logic.js" as Logic
 // Prefs: a small panel of settings for the whole setup, such as the theme's flavor, accent and bar border. The setup
 // keeps them in one file, %LOCALAPPDATA%\YASB\settings\<setup id>.json, with a section for each addon. The entries
 // are the author's list in a settings copy, then those the theme, layout and widgets on the bars offer through their
-// prefsItems. Apply saves the file and has each addon on the bars read its section again, through its
-// reloadSettings(); an addon without it takes the change when YASB next loads it, which the Reload YASB button does.
-// Closing the panel with changes not applied asks whether to apply or discard them. AUTHORS.md has the details.
+// prefsItems. Prefs hands each addon on its bar its section, in the addon's userSettings, when the bar starts and
+// after each Apply; an addon that reads the file itself gets its reloadSettings() called instead. An addon with
+// neither takes a change when YASB next loads it, which the Reload YASB button does. Closing the panel with changes
+// not applied asks whether to apply or discard them. AUTHORS.md has the details.
 Item {
     id: root
 
@@ -257,10 +258,36 @@ Item {
     // The addons on this bar whose sections were saved read them again
     function reloadBar(sections: var) {
         for (const addon of addonsOnBar()) {
-            if (typeof addon.reloadSettings === "function" && sections.indexOf(addon.settingsId) >= 0) {
-                addon.reloadSettings()
+            if (sections.indexOf(addon.settingsId) >= 0 && deliver(addon))
                 PrefsBus.cover([addon.settingsId])
-            }
+        }
+    }
+
+    // Gives an addon its section of the file. One that reads the file itself reads it again, through its
+    // reloadSettings(); any other with a userSettings property gets the section's values there. False for an addon
+    // that has neither
+    function deliver(addon: var): bool {
+        if (typeof addon.reloadSettings === "function") {
+            addon.reloadSettings()
+            return true
+        }
+        if (typeof addon.userSettings !== "object")
+            return false
+        try {
+            addon.userSettings = Object.assign({}, Logic.sectionOf(file, addon.settingsId).values)
+            return true
+        } catch (error) {
+            // A read-only userSettings: the addon reads its settings some other way
+            return false
+        }
+    }
+
+    // When the bar starts: every addon on it that leaves the reading to Prefs gets its settings
+    function deliverAll() {
+        readFile()
+        for (const addon of addonsOnBar()) {
+            if (typeof addon.reloadSettings !== "function")
+                deliver(addon)
         }
     }
 
@@ -317,7 +344,13 @@ Item {
     Keys.onReturnPressed: togglePopup()
     Keys.onSpacePressed: togglePopup()
 
-    Component.onCompleted: logProblems()
+    Component.onCompleted: {
+        logProblems()
+        // After the rest of the bar is made, so the widgets in later slots are there too
+        Qt.callLater(root.deliverAll)
+    }
+    // YASB swaps in a new theme when only the theme's file changed, and a new one starts on its defaults
+    onThemeChanged: Qt.callLater(root.deliverAll)
     onCheckResultChanged: logProblems()
     // The panel is a separate window, so hide it when the widget is destroyed
     Component.onDestruction: panel.hide()

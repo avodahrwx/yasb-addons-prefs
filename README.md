@@ -8,6 +8,8 @@ The settings come from the addons themselves. Add a widget that supports Prefs t
 the panel with nothing to set up, next to those of your theme and layout. Changes show on the bar as soon as you press
 **Apply**. If you close the panel with changes you haven't applied, it asks whether to keep them.
 
+![The Prefs panel in the Catelier setup, with the Purrlescence theme's settings](media/prefs.png)
+
 It needs YASB 3.
 
 ## Install
@@ -35,7 +37,8 @@ Addon.Prefs {
 ```
 
 Then add `MyPrefs` to a slot on each bar in `config.yaml`. The panel shows the settings of every addon on your bars
-that supports Prefs. If none of them do yet, it says there are no settings to show.
+that supports Prefs. If none of them do yet, it says there are no settings to show. Most addons that support Prefs
+get their settings through it, so keep it on every bar: without it, they run on their defaults.
 
 [AUTHORS.md](AUTHORS.md) covers the rest: how to make your own theme, layout or widget show its settings in the panel,
 how to list entries of your own, and the widget's options.

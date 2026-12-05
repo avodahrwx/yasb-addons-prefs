@@ -1,6 +1,7 @@
-// Compiles the examples in AUTHORS.md against YASB, and runs the theme and the widget against test folders, to check
-// that they read the setup's settings file the way AUTHORS.md says. Needs a YASB source checkout with its packages in
-// .venv: YASB_SOURCE, or yasb next to this repository. Without one, these tests are skipped.
+// Compiles the examples in AUTHORS.md against YASB, and runs them: the Ocean theme, which reads the setup's settings
+// file itself, against test folders, and the Weather widget with the values Prefs would give it. Needs a YASB source
+// checkout with its packages in .venv: YASB_SOURCE, or yasb next to this repository. Without one, these tests are
+// skipped.
 const test = require("node:test")
 const assert = require("node:assert/strict")
 const fs = require("node:fs")
@@ -19,8 +20,9 @@ const TEAL = "#2aa198"
 const BLUE = "#4a90d9"
 
 // Runs the examples with a config folder holding this manifest (none when null) and a settings folder holding the
-// setup's file with this text (none when null), named after setupId. Then replaces the file with rewrite, when given
-function probe({ manifest = null, setupId = "config", settings = null, rewrite = null }) {
+// setup's file with this text (none when null), named after setupId. Then replaces the file with rewrite, when given.
+// Weather gets weather as its userSettings
+function probe({ manifest = null, setupId = "config", settings = null, rewrite = null, weather = {} }) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "prefs-examples-"))
     const config = path.join(root, "config")
     const local = path.join(root, "local")
@@ -34,7 +36,7 @@ function probe({ manifest = null, setupId = "config", settings = null, rewrite =
         fs.writeFileSync(file, settings)
     try {
         const result = spawnSync(python, [path.join(__dirname, "probe_examples.py"), yasbSource, examples, file,
-            JSON.stringify(rewrite)], {
+            JSON.stringify(rewrite), JSON.stringify(weather)], {
             encoding: "utf8", timeout: 120000,
             env: { ...process.env, LOCALAPPDATA: local, YASB_CONFIG_HOME: config },
         })
@@ -51,16 +53,28 @@ test("the examples compile against YASB", { skip }, () => {
     assert.equal(result.status, 0, `${result.stdout}${result.stderr}`)
 })
 
-test("an addon reads its section of the file named after the setup, and again on reloadSettings()", { skip }, () => {
-    const result = probe({
-        manifest: JSON.stringify({ id: "john.setup", type: "config" }),
-        setupId: "john.setup",
-        settings: JSON.stringify({ "john.ocean": { accent: "blue", radius: 4 }, "john.weather": { units: "imperial" } }),
-        rewrite: JSON.stringify({ "john.ocean": { radius: 12 } }),
+test("a theme that reads the file reads its section of the file named after the setup, and again on reloadSettings()",
+    { skip }, () => {
+        const result = probe({
+            manifest: JSON.stringify({ id: "john.setup", type: "config" }),
+            setupId: "john.setup",
+            settings: JSON.stringify({ "john.ocean": { accent: "blue", radius: 4 } }),
+            rewrite: JSON.stringify({ "john.ocean": { radius: 12 } }),
+        })
+        assert.deepEqual(result.before, { accent: BLUE, radius: 4, units: "metric" })
+        assert.deepEqual(result.after, { accent: TEAL, radius: 12, units: "metric" })
     })
-    assert.deepEqual(result.before, { accent: BLUE, radius: 4, units: "imperial" })
-    assert.deepEqual(result.after, { accent: TEAL, radius: 12, units: "metric" })
-})
+
+test("a widget that leaves the reading to Prefs uses the values it's given, and its default for anything else",
+    { skip }, () => {
+        assert.equal(probe({ weather: { units: "imperial" } }).before.units, "imperial")
+        assert.equal(probe({ weather: { units: "kelvin" } }).before.units, "metric")
+        assert.equal(probe({ weather: { units: 5 } }).before.units, "metric")
+        assert.equal(probe({}).before.units, "metric")
+        // It never reads the file itself
+        const file = JSON.stringify({ "john.weather": { units: "imperial" } })
+        assert.equal(probe({ settings: file }).before.units, "metric")
+    })
 
 test("without a manifest the file is config.json", { skip }, () => {
     const result = probe({ settings: JSON.stringify({ "john.ocean": { accent: "blue" } }) })
@@ -73,8 +87,7 @@ test("no file, a broken file, a section that isn't an object or a wrong type lea
     const defaults = { accent: TEAL, radius: 8, units: "metric" }
     assert.deepEqual(probe({}).before, defaults)
     assert.deepEqual(probe({ settings: "{ broken" }).before, defaults)
-    assert.deepEqual(probe({ settings: JSON.stringify({ "john.ocean": "blue", "john.weather": [1] }) }).before,
-        defaults)
+    assert.deepEqual(probe({ settings: JSON.stringify({ "john.ocean": "blue" }) }).before, defaults)
     assert.deepEqual(probe({ settings: JSON.stringify({ "john.ocean": { radius: "4" } }) }).before, defaults)
     // Settings at the top of the file, outside any section, belong to no addon
     assert.deepEqual(probe({ settings: JSON.stringify({ accent: "blue" }) }).before, defaults)
