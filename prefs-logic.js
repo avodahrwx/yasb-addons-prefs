@@ -1,5 +1,5 @@
-// The rules behind the Preferences widget: checking the author's entries, reading settings files and merging changes
-// into them. Plain JavaScript: QML imports it with `import "preferences-logic.js" as Logic`, and Node loads it for the
+// The rules behind the Prefs widget: checking the author's entries, reading settings files and merging changes
+// into them. Plain JavaScript: QML imports it with `import "prefs-logic.js" as Logic`, and Node loads it for the
 // tests.
 
 var TYPES = ["choice", "toggle", "number"]

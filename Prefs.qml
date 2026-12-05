@@ -7,9 +7,9 @@ import Yasb
 import Yasb.Bar
 import Yasb.Common
 import Yasb.Themes
-import "preferences-logic.js" as Logic
+import "prefs-logic.js" as Logic
 
-// Preferences: a small panel of settings that the author of a setup picks, such as the theme's flavor, accent and bar
+// Prefs: a small panel of settings that the author of a setup picks, such as the theme's flavor, accent and bar
 // border. Each entry is one key in an addon's settings file, %LOCALAPPDATA%\YASB\settings\<addon id>.json. Apply saves
 // the files and has each bar's theme and layout read them again, through their reloadSettings(); an addon without it
 // takes the change when YASB next loads it, which the Reload YASB button does. Closing the panel with changes not
@@ -24,7 +24,7 @@ Item {
         // The panel's header, and the text shown when the pointer rests on the button
         property string title: qsTr("Settings")
         property string tooltip: title
-        // The entries, each { label, file, key, type, default } and more, as the README describes
+        // The entries, each { label, file, key, type, default } and more, as AUTHORS.md describes
         property var items: []
         // The folder of the settings files
         property string settingsFolder: "%LOCALAPPDATA%\\YASB\\settings"
@@ -102,7 +102,7 @@ Item {
 
     function logProblems() {
         for (const problem of checkResult.problems)
-            console.warn(`Preferences: ${problem}`)
+            console.warn(`Prefs: ${problem}`)
     }
 
     function settingsPath(file: string): string {
@@ -202,7 +202,7 @@ Item {
             let covered = []
             applying = true
             try {
-                covered = PreferencesBus.announce(saved)
+                covered = PrefsBus.announce(saved)
             } finally {
                 applying = false
             }
@@ -219,7 +219,7 @@ Item {
             const reads = target.settingsFiles ?? []
             if (typeof target.reloadSettings === "function" && saved.some(file => reads.indexOf(file) >= 0)) {
                 target.reloadSettings()
-                PreferencesBus.cover(reads)
+                PrefsBus.cover(reads)
             }
         }
     }
@@ -292,7 +292,7 @@ Item {
     }
 
     Connections {
-        target: PreferencesBus
+        target: PrefsBus
         function onApplied(files: var) {
             root.reloadBar(files)
             // A panel open on another screen shows the saved values
@@ -358,7 +358,7 @@ Item {
         onClicked: root.togglePopup()
     }
 
-    CatelierTooltip {
+    PrefsTooltip {
         bar: root.bar
         text: root.settings.tooltip
     }

@@ -5,11 +5,11 @@ import QtQuick.Controls
 import Yasb.Bar
 import Yasb.Themes
 
-// The tooltip on Catelier's widgets, styled like their popups. Put it last in a widget, with its text:
+// The tooltip on the Prefs button, styled like its popup. Put it last in a widget, with its text:
 //
-//   CatelierTooltip {
+//   PrefsTooltip {
 //       bar: root.bar
-//       text: qsTr("CPU")
+//       text: root.settings.tooltip
 //   }
 //
 // It fills the widget, shows after a pause while the pointer rests there, and stays away once the widget is pressed,

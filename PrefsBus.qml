@@ -2,7 +2,7 @@ pragma Singleton
 
 import QtQuick
 
-// One object for every bar: after a copy of the Preferences widget saves settings files, it tells every copy here, and
+// One object for every bar: after a copy of the Prefs widget saves settings files, it tells every copy here, and
 // each one has its own bar's theme and layout read them again
 QtObject {
     // The files the bars' themes and layouts read, gathered while `applied` is being handled
