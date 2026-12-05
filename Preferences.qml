@@ -50,6 +50,10 @@ Item {
         property color popupSecondaryTextColor: theme.colors.textSecondary
         property color popupDividerColor: theme.colors.divider
         property color criticalColor: theme.colors.critical
+        // A dropdown's list, like YASB's menus. The style would draw it light or dark by Windows' mode instead
+        property color dropdownColor: theme.menu.background
+        property color dropdownBorderColor: theme.menu.border
+        property real dropdownRadius: theme.menu.radius
         property real popupRadius: theme.popup.radius
         property real popupGap: theme.popup.gap
         property int popupOpenDuration: theme.popup.openDuration
@@ -568,6 +572,14 @@ Item {
                                     // Its window is made once and reused, and Windows shows it again under the
                                     // panel raised since; raising it before it shows keeps it in front
                                     popup.onAboutToShow: popup.contentItem.Window.window?.raise()
+                                    // The theme's colors: the style picks a light or dark list by Windows' mode, which
+                                    // leaves Latte's dark text on a dark list when Windows is dark
+                                    popup.background: Rectangle {
+                                        color: root.settings.dropdownColor
+                                        border.width: 1
+                                        border.color: root.settings.dropdownBorderColor
+                                        radius: root.settings.dropdownRadius
+                                    }
                                     onActivated: index => root.setValue(row.entry, row.entry.choices[index].value)
 
                                     Binding on currentIndex {
