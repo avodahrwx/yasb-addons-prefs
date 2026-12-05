@@ -39,6 +39,9 @@ Item {
         // How wide the button is on the bar. 6 suits the thin upright dots; give a wider icon more, such as its
         // iconSize. Fonts don't report a glyph's drawn width reliably, so it isn't measured
         property int buttonWidth: 6
+        // Room past the button on each side that takes clicks too, so a thin button is easy to hit. Keep it at most
+        // half the space between widgets, or it reaches the next one
+        property int clickMargin: 4
         property font iconFont
         iconFont.family: theme.bar.iconFont.family
         iconFont.weight: theme.bar.iconFont.weight
@@ -431,10 +434,15 @@ Item {
         font.pixelSize: root.settings.iconSize
     }
 
-    MouseArea {
-        anchors.fill: parent
+    // Handlers rather than a MouseArea, since a handler can take the pointer in a margin past the button
+    HoverHandler {
+        margin: root.settings.clickMargin
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.togglePopup()
+    }
+
+    TapHandler {
+        margin: root.settings.clickMargin
+        onTapped: root.togglePopup()
     }
 
     PrefsTooltip {

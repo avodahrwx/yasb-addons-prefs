@@ -420,6 +420,7 @@ Set these options in the `settings` of a settings copy:
 | `icon` | `"\ue712"` | The button's glyph from Segoe Fluent Icons: the "more" dots. |
 | `iconRotation` | `90` | Degrees to turn the glyph; 90 makes the dots vertical. Use `0` for a glyph that's already upright. |
 | `buttonWidth` | `6` | The button's width on the bar. Fonts don't report how wide a glyph is drawn, so set this to suit your glyph, such as its `iconSize`. |
+| `clickMargin` | `4` | Room past the button on each side that takes clicks too, so a thin button is easy to hit. Keep it at most half the space between widgets, or it reaches the next one. |
 | `iconFont`, `iconSize`, `textColor` | The bar's icon font and size, and the theme's secondary text color | The button's look. |
 | `popupWidth` | `340` | The panel's width. |
 | `swatchSize` | `20` | The size of the color swatches. |
