@@ -1,7 +1,7 @@
 // Compiles the examples in AUTHORS.md against YASB, and runs them: the Ocean theme, which reads the setup's settings
 // file itself, against test folders, and the Weather widget with the values Prefs would give it. Needs a YASB source
-// checkout with its packages in .venv: YASB_SOURCE, or yasb next to this repository. Without one, these tests are
-// skipped.
+// checkout with its packages in .venv: YASB_SOURCE, or yasb next to this repository, or ~/src/yasb. Without one, these
+// tests are skipped.
 const test = require("node:test")
 const assert = require("node:assert/strict")
 const fs = require("node:fs")
@@ -11,7 +11,9 @@ const { spawnSync } = require("node:child_process")
 
 const repo = path.join(__dirname, "..")
 const examples = path.join(__dirname, "examples")
-const yasbSource = process.env.YASB_SOURCE ?? path.join(repo, "..", "yasb")
+const yasbSource = process.env.YASB_SOURCE
+    ?? [path.join(repo, "..", "yasb"), path.join(os.homedir(), "src", "yasb")].find(folder => fs.existsSync(folder))
+    ?? path.join(repo, "..", "yasb")
 const python = path.join(yasbSource, ".venv", "Scripts", "python.exe")
 const skip = fs.existsSync(python) ? false : `no YASB checkout at ${yasbSource}`
 
