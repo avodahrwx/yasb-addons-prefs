@@ -41,28 +41,28 @@ Item {
         property int popupPadding: purr?.popupPadding ?? 12
         property int popupWidth: 340
         property int swatchSize: 20
-        property color popupColor: theme.panel.background
-        property color popupBorderColor: theme.panel.border
+        property color popupColor: theme.popup.background
+        property color popupBorderColor: theme.popup.border
         property color popupTextColor: theme.colors.text
         property color popupSecondaryTextColor: theme.colors.textSecondary
         property color popupDividerColor: theme.colors.divider
         property color criticalColor: theme.colors.critical
-        property real popupRadius: theme.panel.radius
-        property real popupGap: theme.panel.gap
-        property int popupOpenDuration: theme.panel.openDuration
-        property int popupCloseDuration: theme.panel.closeDuration
+        property real popupRadius: theme.popup.radius
+        property real popupGap: theme.popup.gap
+        property int popupOpenDuration: theme.popup.openDuration
+        property int popupCloseDuration: theme.popup.closeDuration
         property font popupFont
-        popupFont.family: theme.panel.font.family
+        popupFont.family: theme.popup.font.family
         popupFont.pixelSize: 13
         property font popupStrongFont
-        popupStrongFont.family: theme.panel.font.family
+        popupStrongFont.family: theme.popup.font.family
         popupStrongFont.pixelSize: 13
         popupStrongFont.weight: 600
         property font popupSmallFont
-        popupSmallFont.family: theme.panel.font.family
+        popupSmallFont.family: theme.popup.font.family
         popupSmallFont.pixelSize: 12
         property font popupTitleFont
-        popupTitleFont.family: theme.panel.font.family
+        popupTitleFont.family: theme.popup.font.family
         popupTitleFont.pixelSize: 16
         popupTitleFont.weight: 600
     }
