@@ -661,6 +661,27 @@ Item {
                         font: root.settings.popupSmallFont
                     }
 
+                    // On its own row: three buttons side by side don't fit the popup's width
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: root.reloadNeeded && !root.asking
+                        spacing: 8
+
+                        Text {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            text: qsTr("Some changes show after a reload")
+                            textFormat: Text.PlainText
+                            color: root.settings.popupSecondaryTextColor
+                            font: root.settings.popupSmallFont
+                        }
+
+                        Button {
+                            text: qsTr("Reload YASB")
+                            onClicked: root.reloadYasb()
+                        }
+                    }
+
                     RowLayout {
                         Layout.fillWidth: true
                         visible: !root.asking
@@ -678,12 +699,6 @@ Item {
                         }
 
                         Button {
-                            visible: root.reloadNeeded
-                            text: qsTr("Reload YASB")
-                            onClicked: root.reloadYasb()
-                        }
-
-                        Button {
                             text: qsTr("Apply")
                             highlighted: true
                             enabled: root.pendingCount > 0
@@ -691,28 +706,39 @@ Item {
                         }
                     }
 
-                    RowLayout {
+                    // The question on its own line: beside two buttons it has no room at the popup's width
+                    ColumnLayout {
                         Layout.fillWidth: true
                         visible: root.asking
-                        spacing: 8
+                        spacing: root.settings.rowSpacing
 
                         Text {
                             Layout.fillWidth: true
+                            wrapMode: Text.Wrap
                             text: qsTr("Apply your changes?")
                             textFormat: Text.PlainText
                             color: root.settings.popupTextColor
                             font: root.settings.popupStrongFont
                         }
 
-                        Button {
-                            text: qsTr("Discard")
-                            onClicked: root.discardAndClose()
-                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
 
-                        Button {
-                            text: qsTr("Apply")
-                            highlighted: true
-                            onClicked: root.applyAndClose()
+                            Item {
+                                Layout.fillWidth: true
+                            }
+
+                            Button {
+                                text: qsTr("Discard")
+                                onClicked: root.discardAndClose()
+                            }
+
+                            Button {
+                                text: qsTr("Apply")
+                                highlighted: true
+                                onClicked: root.applyAndClose()
+                            }
                         }
                     }
                 }
