@@ -1,67 +1,117 @@
-# Prefs for addon authors
+# Prefs guide for addon authors
 
-Prefs gives your users one small panel for the settings of their whole setup: the theme, the layout and the widgets
-on their bars. This guide is for two kinds of authors:
+This guide is for people who write themes, layouts and widgets for [YASB](https://github.com/amnweb/yasb) 3 in QML,
+and for people who put a complete YASB config together and share it. After reading it, you can:
 
-- **Addon authors**, who write a theme, layout or widget: [make your addon ready for Prefs](#make-your-addon-ready-for-prefs),
-  and its settings show in the panel of any setup it's added to.
-- **Setup authors**, who put a config together from addons: [put Prefs on the bar](#put-prefs-on-the-bar), and
-  optionally list entries of your own.
+- Make your addon's settings appear in the Prefs panel and change on the bar as soon as the user clicks **Apply**.
+- Add Prefs to a config you share, and choose which settings its panel shows first.
 
-## How it fits together
+It assumes you can write a YASB widget or theme. It doesn't cover installing or using Prefs; for that, see the
+[README](README.md).
 
-1. A setup keeps all its settings in one file, `%LOCALAPPDATA%\YASB\settings\<setup id>.json`. The setup id is the
-   `id` in the config folder's `manifest.json`, which every config shared as an addon has: `avodahrwx.catelier` for
-   Catelier. Without a manifest, the file is `config.json`. The folder sits outside YASB's config folder, so
-   installing or updating an addon or a config never touches it.
-2. Each addon has a section of its own in that file, named after its id. Two addons can use the same key names
-   without clashing.
-3. When the bar starts, Prefs hands each addon on it its section. Anything the section doesn't set keeps the default
-   written in the addon's QML.
-4. When the panel opens, Prefs asks the theme, the layout and every widget on each bar for the entries they offer,
-   and shows them after the setup author's own.
-5. When the user presses **Apply**, Prefs saves the file and hands every addon on the bars whose section changed its
-   new values, so the change shows on the spot.
+## Terms
 
-A few properties are the whole interface between Prefs and an addon. An addon never imports Prefs, so it still loads
-for people who don't have it, on its defaults; [What leaving the reading to Prefs means](#what-leaving-the-reading-to-prefs-means)
-has the details.
+This guide uses these terms:
+
+**Setup**
+: A YASB config folder: its `config.yaml`, and the themes, layouts and widgets its bars use.
+
+**Setup id**
+: The `id` in the `manifest.json` file of the config folder, such as `john.mysetup`. Every config shared as an
+  addon has one. A config folder without a manifest has the setup id `config`.
+
+**Settings file**
+: The one file that holds the settings of a whole setup: `%LOCALAPPDATA%\YASB\settings\SETUP_ID.json`, where
+  `SETUP_ID` is the setup id.
+
+**Section**
+: The part of the settings file that belongs to one addon, named after the addon's id, such as `john.weather`.
+
+**Entry**
+: One setting as the panel shows it, such as a row of buttons for a widget's units.
+
+**Settings copy**
+: A small QML file in the config folder that uses the Prefs widget and sets its options, such as the panel's title.
+  It's what `config.yaml` lists on the bar.
+
+## How Prefs works
+
+Prefs and your addon share nothing but the settings file and a few properties on your addon:
+
+1. When a bar starts, Prefs reads the settings file and gives each addon on that bar its section.
+2. When the user opens the panel, Prefs collects the entries that the theme, the layout and every widget on each bar
+   offer, and shows them after the entries the setup's author listed.
+3. When the user clicks **Apply**, Prefs saves the changes in the settings file and gives every addon whose section
+   changed its new values. The bar changes at once.
+
+Your addon never imports Prefs. On a bar without Prefs, it still loads, on its defaults.
 
 ## The settings file
 
-One JSON object, with a section for each addon that has settings the user changed. Each section holds only the
-settings that differ from their defaults:
+The settings file is one JSON object with a section for each addon whose settings the user changed. Each section
+holds only the settings that differ from the addon's defaults:
 
 ```json
 {
-  "avodahrwx.purrlescence": { "accent": "blue", "barBorder": "accent" },
+  "john.ocean": { "accent": "blue", "radius": 12 },
   "john.weather": { "units": "imperial" }
 }
 ```
 
-- When a setting goes back to its default, Prefs removes its key, and a section left empty goes too. When nothing is
-  left the file is `{}`.
-- Prefs reads the file again just before it writes, so a change the user made by hand in the meantime is kept.
-- If the file isn't one JSON object, or exists but can't be read (saved as UTF-16, for example), Prefs never writes
-  over it. The panel names the file, and its entries are greyed out until it's fixed or deleted. A section that isn't
-  an object greys out that addon's entries the same way.
-- Users can edit the file themselves. A hand edit shows after `yasbc reload`, or the next time Prefs applies a
-  change.
+Sections keep addons apart, so two addons can use the same key, such as `accent`, without clashing.
+
+Prefs handles the file this way:
+
+- When a setting goes back to its default, Prefs removes its key. A section left empty goes too, and an empty file is
+  `{}`.
+- Just before it writes, Prefs reads the file again, so a change the user made by hand in the meantime stays.
+- Prefs never writes over a file that isn't one JSON object or can't be read, such as a file saved as UTF-16. The
+  panel names the file and greys out every entry until the user fixes or deletes it. If only one addon's section
+  isn't a JSON object, the panel greys out that addon's entries.
+- The settings file sits outside YASB's config folder, so installing or updating an addon or a config never touches
+  it.
 
 ## Make your addon ready for Prefs
 
-Prefs reads the settings file for you and hands your addon its section. Your addon declares a few properties on its
-root: the `Theme` of a theme, the root of a layout (`BarBase`, `Bar` or `IslandBar`), or the root item of a widget.
-Prefs finds a theme through the bar, and a layout or widget by looking through the bar's items.
+Prefs reads the settings file for you and gives your addon its section. Your addon declares a few properties on its
+root object: the `Theme` of a theme, the root of a layout (`BarBase`, `Bar` or `IslandBar`), or the root item of a
+widget. Prefs reaches a theme through the bar, and finds a layout or widget by looking through the bar's items.
 
-| Property | Needed | What it is |
+The following properties connect your addon to Prefs:
+
+| Property | Required | Purpose |
 | --- | --- | --- |
-| `readonly property string settingsId` | yes | Your addon's id, such as `john.weather`: the name of its section |
-| `property var userSettings: ({})` | yes | Your section's values, which Prefs fills in. Not read-only, so Prefs can set it |
-| `readonly property var prefsItems` | to show in the panel | The entries for your settings, as in [Entries](#entries), without `addon` |
-| `readonly property string prefsTitle` | no | The heading above your entries. Your `settingsId` when you leave it out |
+| `readonly property string settingsId` | Yes | Your addon's id, such as `john.weather`. It names your section. |
+| `property var userSettings: ({})` | Yes | Your section's values. Prefs sets it, so it can't be read-only. |
+| `readonly property var prefsItems` | To appear in the panel | Your entries, in the format described in [Entries](#entries), without the `addon` field. |
+| `readonly property string prefsTitle` | No | The heading above your entries. Defaults to your `settingsId`. |
 
-This widget shows the temperature in the units the user picks:
+To make your addon ready:
+
+1. Add `settingsId` with your addon's id.
+2. Add `userSettings`, starting as an empty object.
+3. Bind each setting to its value in `userSettings`, and check the value: the user can edit the file by hand, so a
+   value can be missing, misspelled or of another type. For example:
+
+   ```qml
+   readonly property string units: userSettings.units === "imperial" ? "imperial" : "metric"
+   readonly property real radius: typeof userSettings.radius === "number" ? userSettings.radius : 8
+   ```
+
+4. Add `prefsItems` with an entry for each setting the panel shows. Give each entry the same `default` that your
+   addon uses.
+5. Optional: Add `prefsTitle` with your addon's name.
+
+Confirm that it works:
+
+1. Put your addon and Prefs on a bar, and run `yasbc reload`.
+2. Open the Prefs panel. Your entries appear under your title.
+3. Change one and click **Apply**. Your addon changes at once, and the settings file has your section with the new
+   value.
+
+### Example: a widget
+
+The following widget shows the temperature in the units the user picks in the panel:
 
 ```qml
 pragma ComponentBehavior: Bound
@@ -103,34 +153,37 @@ Item {
 
 How it works:
 
-- Bind your settings to `userSettings`. When Prefs sets it, every setting and everything bound to it updates.
-- Check each value. `userSettings` holds what's in the file, which the user may have edited by hand, so a value can
-  be missing, misspelled or of another type. Above, anything but `"imperial"` means Celsius. For a number, something
-  like `typeof userSettings.radius === "number" ? userSettings.radius : 8` does it.
-- Keep each entry's `default` the same as the default your addon uses. If they differ, the panel shows one value while
-  the bar uses the other until the user changes the setting.
-- Don't change `userSettings` yourself. Prefs replaces it whole, and never saves what you put there.
+- Every setting binds to `userSettings`. When Prefs sets `userSettings`, every setting and everything bound to it
+  updates.
+- `units` accepts only `"imperial"` and treats anything else as `"metric"`, the default.
+- The entry's `default`, `"metric"`, matches the default in `units`. If they differed, the panel would show one value
+  while the bar used the other until the user changed the setting.
 
 A theme or layout takes the same properties on its root.
 
 ### What leaving the reading to Prefs means
 
-- **Your addon needs Prefs on its bar to get its settings.** On a bar without Prefs, or in a config without it,
-  your addon runs on its defaults, and the settings file has no effect on it. Settings a user edits by hand reach it
-  through Prefs too: they show after `yasbc reload` when Prefs is on the bar.
-- **The values arrive just after your addon is made.** Prefs hands them over once the bar is built, before it shows,
-  so the bar never appears with the defaults. But code that runs once in `Component.onCompleted` still sees the
-  defaults. Use bindings, or `onUserSettingsChanged`, for anything that depends on a setting.
-- **Changes show at once.** After Apply, Prefs sets `userSettings` on every addon on the bars whose section changed,
-  so no reload is needed.
-- **YASB's live reload is covered.** When you save a widget's or layout's file, YASB builds the bar again, Prefs with
-  it. When only the theme's file changed, YASB swaps in a new theme, and Prefs hands it its values again.
+Your addon gets less code this way, and depends on Prefs for its settings:
 
-### Reading the file yourself
+- **Your addon needs Prefs on its bar to get its settings.** On a bar without Prefs, or in a setup without it, your
+  addon runs on its defaults and the settings file has no effect on it. Settings the user edits by hand also reach
+  your addon through Prefs, after `yasbc reload`.
+- **The values arrive just after your addon is created.** Prefs gives them out once the bar is built and before it
+  appears, so the bar never shows the defaults. Code that runs once in `Component.onCompleted` still sees the
+  defaults, so use bindings or `onUserSettingsChanged` for anything that depends on a setting.
+- **Changes show at once.** After **Apply**, Prefs sets `userSettings` on every addon on its bar whose section
+  changed. No reload is needed.
+- **YASB's live reload works.** When you save a widget's or layout's file, YASB builds the bar again, Prefs
+  included. When you save only the theme's file, YASB swaps in a new theme, and Prefs gives it its values again.
+- **Don't change `userSettings` yourself.** Prefs replaces the whole object, and never saves what you put in it.
 
-To keep your settings working without Prefs, your addon can read the setup's file itself, as the Purrlescence theme
-does. Give it a `reloadSettings()` function: Prefs then calls that after each Apply, and leaves `userSettings` to your
-addon. This theme reads its accent and corners from its section, with or without Prefs:
+### Read the settings file yourself
+
+To make your settings work without Prefs, your addon can read the settings file itself. Give it a function named
+`reloadSettings()` that reads the file again: Prefs then calls it after each **Apply**, instead of setting
+`userSettings`.
+
+The following theme reads its accent and corner size from its section, with or without Prefs:
 
 ```qml
 pragma ComponentBehavior: Bound
@@ -209,38 +262,67 @@ Theme {
 }
 ```
 
-- `FileStore` reads a relative path from the config folder, so `manifest.json` is the config's own manifest.
+How it works:
+
+- `readSettings()` finds the setup id in the config folder's `manifest.json`. `FileStore` reads a relative path from
+  the config folder.
+- `readSettings()` returns only your section, and an empty object when the file, the section or the JSON is missing
+  or broken.
+- `setting()` returns the default when your section holds a value of another type, such as `"8"` for a number.
 - Copy `readSettings()`, `reloadSettings()` and `setting()` as they are, and change only the name in the warning.
 - A theme of the user's own that wraps yours can still set `accent: "blue"` in QML. That replaces the binding, so it
-  wins over the file.
+  overrides the file.
 
-`prefsItems` is an ordinary binding, so it can follow your settings. Purrlescence colors its accent dots from the
-flavor in use; Prefs asks for the entries again each time the panel opens and after each Apply, so the dots change
-with the flavor.
+### Entries that follow your settings
 
-Both examples are complete files in this repository's `.tests/examples`, where the tests compile them and run them.
+`prefsItems` is an ordinary binding, so it can depend on your settings. For example, a theme with several palettes
+can color its accent swatches from the palette in use. Prefs collects the entries again each time the panel opens
+and after each **Apply**, so the swatches change with the palette.
 
-## Put Prefs on the bar
+Both examples are complete files in this repository's `.tests/examples` folder, where the tests compile them and
+run them.
 
-Install Prefs into your config, then make a settings copy of the widget in your config folder, as YASB does for its
-own widgets. Saved as `widgets\MyPrefs\MyPrefs.qml`:
+## Add Prefs to a setup you share
 
-```qml
-import QtQuick
-import "../avodahrwx.prefs" as Addon
+If you share a whole YASB config, ship Prefs on its bars, so your users get one panel for everything in it.
 
-Addon.Prefs {
-    settings {
-        title: qsTr("My setup")
-        tooltip: qsTr("My setup's settings")
-    }
-}
-```
+Before you begin, give your config folder a `manifest.json` with an `id`, as every config shared as an addon needs.
+The settings file is named after that id, so your setup's settings stay apart from those of other setups.
 
-Then put `MyPrefs` in a slot of every bar in `config.yaml`. Prefs only reaches the bars it's on: on a bar without
-it, the addons don't offer their entries, and those that leave the reading to Prefs run on their defaults.
+To add Prefs:
 
-That's all a setup of Prefs-ready addons needs. To show entries of your own first, list them in `items`:
+1. To install Prefs into your config, run the following command:
+
+   ```powershell
+   yasbc addons install https://github.com/avodahrwx/yasb-addons-prefs
+   ```
+
+   The widget goes in your config folder's `widgets\avodahrwx.prefs` folder, so it ships with your config.
+
+2. Create a settings copy in `widgets\MyPrefs\MyPrefs.qml`, with your setup's name as the title:
+
+   ```qml
+   import QtQuick
+   import "../avodahrwx.prefs" as Addon
+
+   Addon.Prefs {
+       settings {
+           title: qsTr("My setup")
+           tooltip: qsTr("My setup's settings")
+       }
+   }
+   ```
+
+3. In `config.yaml`, add `MyPrefs` to the widgets of every bar. On a bar without Prefs, the addons don't offer their
+   entries, and those that leave the reading to Prefs run on their defaults.
+4. Run `yasbc reload`.
+
+Confirm that the panel opens from each bar and shows the settings of the addons in your setup.
+
+### List entries of your own
+
+By default the panel shows what your addons offer, in the order Prefs finds them: the theme, the layout, then the
+widgets. To show entries of your own first, list them in `items` in your settings copy:
 
 ```qml
 items: [
@@ -249,68 +331,76 @@ items: [
 ]
 ```
 
+Your entries work this way:
+
 - Your entries come first, in your order. The addons' entries follow, under their titles.
-- An addon's entry for an addon and key you already list is left out, so yours wins. Above, the corners show once,
-  with your narrower range.
-- Use your entries to pick and order the settings your setup shows first, or to show a setting of an addon that
-  doesn't offer it, as long as the addon has a `settingsId` and takes its section through `userSettings` or by
-  reading the file itself.
-- `gather: false` shows only your entries.
+- An entry an addon offers for an addon and key you already list is left out, so yours wins. In the example, the
+  corners show once, with your narrower range.
+- Each of your entries needs an `addon` field: the `settingsId` of the addon that uses it.
+- You can show a setting that an addon doesn't offer, as long as the addon reads its section.
+- To show only your entries, set `gather: false`.
 
 ## Entries
 
-An entry is one setting in the panel. In an addon's `prefsItems` it has no `addon`: Prefs puts it in the addon's own
-section. In a setup author's `items` it needs one.
+An entry describes one setting in the panel. In an addon's `prefsItems`, an entry has no `addon` field: Prefs puts it
+in the addon's own section. In a settings copy's `items`, it needs one.
 
-| Field | Needed | Meaning |
+An entry has the following fields:
+
+| Field | Required | Description |
 | --- | --- | --- |
-| `label` | yes | The entry's name in the panel |
-| `addon` | in `items` | The id of the addon whose section holds the value, such as `john.ocean`. Letters, digits, dots, dashes and underscores |
-| `key` | yes | The key in that section |
-| `type` | yes | `choice`, `toggle` or `number` |
-| `default` | yes | The addon's own default for the key. Prefs shows it when the section doesn't set the key, and Reset goes back to it |
-| `section` | no | Starts a heading above this entry. An addon's first entry without one gets its `prefsTitle` |
-| `hint` | no | One line of help under the entry |
-| `choices` | for `choice` | The values to pick from |
-| `min`, `max`, `step` | for `number` | The slider's range and step |
-| `unit` | no | Shown after a number, such as `px` |
+| `label` | Yes | The entry's name in the panel. |
+| `addon` | In `items` only | The id of the addon whose section holds the value, such as `john.ocean`. Letters, digits, dots, hyphens and underscores, starting with a letter or digit. |
+| `key` | Yes | The key in that section. |
+| `type` | Yes | `choice`, `toggle` or `number`. |
+| `default` | Yes | The addon's own default for the key. The panel shows it when the section doesn't set the key, and **Reset to defaults** returns to it. |
+| `section` | No | A heading above this entry. An addon's first entry without one gets the addon's `prefsTitle`. |
+| `hint` | No | One line of help under the entry. |
+| `choices` | For `choice` | The values to choose from. |
+| `min`, `max`, `step` | For `number` | The slider's range and step. |
+| `unit` | No | Text after a number, such as `px`. |
 
-An entry that breaks a rule is left out of the panel, and YASB's log says which one and why: a missing field, an
-unknown type, a `default` that isn't one of the choices or is outside the number's range, or a second entry with the
-same addon and key. The log names an addon's entries by the addon, such as `john.weather item 1 (Units)`.
+Prefs leaves out an entry that breaks a rule, and writes the reason to YASB's log, with the entry's place: for
+example, `Prefs: john.weather item 1 (Units) has type "text", but it must be choice, toggle or number`. An entry
+breaks a rule when it misses a required field, has an unknown type, has a `default` that isn't one of its choices or
+is outside its range, or repeats the addon and key of an earlier entry.
 
 ### Choices
 
-`choices` is a list of plain values, or of objects with a `value` and an optional `label` and `color`. How the entry
-looks depends on them:
+`choices` is a list of plain values, or of objects with a `value` and an optional `label` and `color`. The choices
+decide how the entry looks:
 
 - Up to four choices show as a row of buttons.
 - More than four show as a dropdown.
-- If any choice has a `color`, they all show as colored dots, with the chosen one's name beside the label.
+- If any choice has a `color`, they all show as color swatches, with the chosen one's label beside the entry's label.
+
+The following entries show each style:
 
 ```qml
 // Buttons
 { label: qsTr("Density"), key: "density", type: "choice", default: "relaxed",
   choices: [{ value: "relaxed", label: qsTr("Relaxed") }, { value: "compact", label: qsTr("Compact") }] },
 
-// A dropdown: more than four choices. Plain values are their own labels
+// A dropdown: more than four choices. A plain value is its own label
 { label: qsTr("Language"), key: "language", type: "choice", default: "en", choices: ["en", "de", "fr", "es", "nl"] },
 
-// Colored dots
+// Color swatches
 { label: qsTr("Accent"), key: "accent", type: "choice", default: "teal",
   choices: [{ value: "teal", label: qsTr("Teal"), color: "#2aa198" },
             { value: "blue", label: qsTr("Blue"), color: "#4a90d9" }] },
 ```
 
-A value can be text, a number or `true`/`false`, and the file stores it as that type.
+A value can be a string, a number, `true` or `false`, and the settings file stores it with that type.
 
 ### Toggles and numbers
+
+The following entries show a switch and a slider:
 
 ```qml
 // A switch
 { label: qsTr("Weekday"), hint: qsTr("Shown before the date"), key: "weekday", type: "toggle", default: true },
 
-// A slider, its value shown beside the label
+// A slider, with its value beside the label
 { label: qsTr("Corners"), key: "radius", type: "number", min: 0, max: 16, step: 2, unit: "px", default: 8 },
 ```
 
@@ -318,34 +408,44 @@ The slider snaps to `step`, counted from `min`.
 
 ## The widget's options
 
-Set these in your copy's `settings`:
+Set these options in the `settings` of a settings copy:
 
-| Option | Default | Meaning |
+| Option | Default | Description |
 | --- | --- | --- |
-| `title` | `"Settings"` | The panel's header |
-| `tooltip` | the title | Shown when the pointer rests on the button |
-| `items` | `[]` | Your own entries, shown first |
-| `gather` | `true` | Whether the addons' entries follow yours |
-| `settingsFile` | the setup's file | Where the settings are, for an unusual setup |
-| `icon` | `"\ue712"` | Segoe Fluent's "more" dots |
-| `iconRotation` | `90` | Turns the dots upright. Set `0` for an icon that's already the right way up |
-| `buttonWidth` | `6` | The button's width on the bar. Fonts don't report how wide a glyph is drawn, so set this for your icon, such as its `iconSize` |
-| `iconFont`, `iconSize`, `textColor` | the bar's icon font and size, `colors.textSecondary` | The button's look |
-| `popupWidth` | `340` | The panel's width |
-| `swatchSize` | `20` | The colored dots' size |
+| `title` | `"Settings"` | The panel's heading. |
+| `tooltip` | The title | The text shown when the pointer rests on the button. |
+| `items` | `[]` | Your own entries, shown first. |
+| `gather` | `true` | If true, the addons' entries follow yours. If false, the panel shows only yours. |
+| `settingsFile` | The setup's settings file | The file Prefs reads and writes. |
+| `icon` | `"\ue712"` | The button's glyph from Segoe Fluent Icons: the "more" dots. |
+| `iconRotation` | `90` | Degrees to turn the glyph; 90 makes the dots vertical. Use `0` for a glyph that's already upright. |
+| `buttonWidth` | `6` | The button's width on the bar. Fonts don't report how wide a glyph is drawn, so set this to suit your glyph, such as its `iconSize`. |
+| `iconFont`, `iconSize`, `textColor` | The bar's icon font and size, and the theme's secondary text color | The button's look. |
+| `popupWidth` | `340` | The panel's width. |
+| `swatchSize` | `20` | The size of the color swatches. |
 
 The panel's colors, fonts, corners and spacing come from the theme. Each has an option too, such as `popupColor`,
-`popupFont` or `dropdownColor`; see `component Settings` at the top of `Prefs.qml` for the full list.
+`popupFont` and `dropdownColor`. For the full list, see `component Settings` at the top of `Prefs.qml`.
 
 ## Things to know
 
-- **An editor can block saving.** Prefs saves by writing a temporary file and swapping it in, which Windows refuses
-  while another program holds the file open, and some editors do. The panel then says it couldn't save. Close the
-  file in the editor and press Apply again.
-- **Closing with changes asks first.** While changes aren't applied, a click outside the panel, on the bar or Escape
-  shows "Apply your changes?" with Apply and Discard.
-- **No text entries.** A free text field would let a typo into a file the bar reads, so there's no `text` type.
-- **Keys are plain names.** Prefs reads and writes the top level of an addon's section only, so use keys such as
-  `accent` or `barBorder`.
-- **An addon on several bars** offers its entries once, and each copy of it gets the same section, so the setting
+- **An editor can block saving.** Prefs saves by writing a temporary file and putting it in the settings file's
+  place, which Windows refuses while another program has the file open. The panel then says it couldn't save.
+  Closing the file in the editor and clicking **Apply** again saves it.
+- **The panel asks before it drops changes.** While changes aren't applied, a click outside the panel, a click on
+  the bar or Escape shows **Apply your changes?** with **Apply** and **Discard**.
+- **There's no text entry.** A free text field would let a typo into a file the bar reads, so there's no `text`
+  type.
+- **Keys are plain names.** Prefs reads and writes only the top level of a section, so use keys such as `accent` or
+  `barBorder`.
+- **An addon on several bars** offers its entries once, and every copy of it gets the same section, so a setting
   applies to all of them.
+
+## What's next
+
+- To install and use Prefs, see the [README](README.md).
+- For how these ideas could become part of YASB itself, with a settings schema for every addon, see
+  [Settings for YASB 3 addons: a proposal](.github/yasb-integration.md).
+- For a complete setup that uses Prefs, see [Catelier](https://github.com/avodahrwx/catelier), a YASB config
+  in the Catppuccin colors. Its theme, Purrlescence, reads its own settings file and offers seven entries, including
+  accent swatches that follow the flavor in use.
