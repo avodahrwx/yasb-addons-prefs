@@ -155,6 +155,9 @@ runs `yasbc reload` only when you click **Reload YASB**. It sends nothing over t
 
 - [YASB](https://github.com/amnweb/yasb): the status bar for Windows that these addons run on.
 - [yasb-addons](https://github.com/amnweb/yasb-addons): the official collection of YASB addons.
+
+### My Custom Themes & Addons
+
 - [Catelier](https://github.com/avodahrwx/catelier): a Catppuccin bar for YASB 3, with its Purrlescence theme, Taboret
   layout and widgets for komorebi and GlazeWM. It comes with Prefs, Displays and Drives.
 - [Displays](https://github.com/avodahrwx/yasb-addons-displays): switch between Extended, Mirrored and one monitor
