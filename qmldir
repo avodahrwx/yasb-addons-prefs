@@ -1,0 +1,3 @@
+singleton PreferencesBus 1.0 PreferencesBus.qml
+Preferences 1.0 Preferences.qml
+CatelierTooltip 1.0 CatelierTooltip.qml

@@ -1,0 +1,8 @@
+{
+  "id": "avodahrwx.preferences",
+  "type": "widget",
+  "title": "Preferences: a settings panel for your setup",
+  "description": "A button that opens a short list of settings the author of a setup picks, such as the theme's flavor and accent, saved in a file updates never touch",
+  "version": 1,
+  "released": "2026-12-04"
+}

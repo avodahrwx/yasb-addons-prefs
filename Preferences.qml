@@ -1,0 +1,691 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Yasb
+import Yasb.Bar
+import Yasb.Common
+import Yasb.Themes
+import "preferences-logic.js" as Logic
+
+// Preferences: a small panel of settings that the author of a setup picks, such as the theme's flavor, accent and bar
+// border. Each entry is one key in an addon's settings file, %LOCALAPPDATA%\YASB\settings\<addon id>.json. Apply saves
+// the files and has each bar's theme and layout read them again, through their reloadSettings(); an addon without it
+// takes the change when YASB next loads it, which the Reload YASB button does. Closing the panel with changes not
+// applied asks whether to apply or discard them.
+Item {
+    id: root
+
+    component Settings: QtObject {
+        required property Theme theme
+        readonly property var purr: theme["purrlescence"] ?? null // qmllint disable missing-property
+
+        // The panel's header, and the text shown when the pointer rests on the button
+        property string title: qsTr("Settings")
+        property string tooltip: title
+        // The entries, each { label, file, key, type, default } and more, as the README describes
+        property var items: []
+        // The folder of the settings files
+        property string settingsFolder: "%LOCALAPPDATA%\\YASB\\settings"
+        // Segoe Fluent's "more" dots, turned upright
+        property string icon: "\ue712"
+        property real iconRotation: 90
+        property font iconFont
+        iconFont.family: theme.bar.iconFont.family
+        iconFont.weight: theme.bar.iconFont.weight
+        iconFont.variableAxes: theme.bar.iconFont.variableAxes
+        property int iconSize: theme.bar.iconFont.pixelSize
+        property color textColor: theme.colors.textSecondary
+        property int rowSpacing: purr?.rowSpacing ?? 8
+        property int popupPadding: purr?.popupPadding ?? 12
+        property int popupWidth: 340
+        property int swatchSize: 20
+        property color popupColor: theme.panel.background
+        property color popupBorderColor: theme.panel.border
+        property color popupTextColor: theme.colors.text
+        property color popupSecondaryTextColor: theme.colors.textSecondary
+        property color popupDividerColor: theme.colors.divider
+        property color criticalColor: theme.colors.critical
+        property real popupRadius: theme.panel.radius
+        property real popupGap: theme.panel.gap
+        property int popupOpenDuration: theme.panel.openDuration
+        property int popupCloseDuration: theme.panel.closeDuration
+        property font popupFont
+        popupFont.family: theme.panel.font.family
+        popupFont.pixelSize: 13
+        property font popupStrongFont
+        popupStrongFont.family: theme.panel.font.family
+        popupStrongFont.pixelSize: 13
+        popupStrongFont.weight: 600
+        property font popupSmallFont
+        popupSmallFont.family: theme.panel.font.family
+        popupSmallFont.pixelSize: 12
+        property font popupTitleFont
+        popupTitleFont.family: theme.panel.font.family
+        popupTitleFont.pixelSize: 16
+        popupTitleFont.weight: 600
+    }
+
+    required property BarBase bar
+    readonly property Theme theme: bar.theme
+    readonly property Settings settings: Settings {
+        theme: root.theme
+    }
+
+    readonly property string edge: bar.edge
+    readonly property bool shown: true
+    readonly property var checked: Logic.checkEntries(settings.items)
+    readonly property var entries: checked.entries
+    // Each settings file as the panel last read it: { addon id: { ok, values, error } }
+    property var files: ({})
+    // Changes not applied yet: { entry id: value }
+    property var pending: ({})
+    readonly property int pendingCount: Object.keys(pending).length
+    // A broken file or a failed save, shown in the footer
+    property string message: ""
+    // Whether the footer asks to apply or discard, after a try to close with changes pending
+    property bool asking: false
+    // Whether a saved file is read by no bar's theme or layout, so only a reload brings it in
+    property bool reloadNeeded: false
+    // A glyph turned a quarter takes its height across the bar
+    readonly property bool sideways: Math.abs(settings.iconRotation % 180) === 90
+
+    function logProblems() {
+        for (const problem of checked.problems)
+            console.warn(`Preferences: ${problem}`)
+    }
+
+    function settingsPath(file: string): string {
+        return settings.settingsFolder + "\\" + file + ".json"
+    }
+
+    function readText(file: string): string {
+        const path = settingsPath(file)
+        return FileStore.exists(path) ? FileStore.read(path) : ""
+    }
+
+    // Reads every file the entries name, and notes the broken ones in the footer
+    function readFiles() {
+        const result = {}
+        const broken = []
+        for (const entry of entries) {
+            if (entry.file in result)
+                continue
+            result[entry.file] = Logic.parseSettings(readText(entry.file))
+            if (!result[entry.file].ok)
+                broken.push(qsTr("%1.json %2: fix or delete it").arg(entry.file).arg(result[entry.file].error))
+        }
+        files = result
+        message = broken.join("\n")
+    }
+
+    function editable(entry: var): bool {
+        return files[entry.file]?.ok ?? true
+    }
+
+    // The value in the file, or the default
+    function savedValue(entry: var): var {
+        const file = files[entry.file]
+        return file?.ok ? Logic.valueFor(entry, file.values) : entry.default
+    }
+
+    // The value the panel shows: a pending change, or the saved value
+    function shownValue(entry: var): var {
+        return entry.id in pending ? pending[entry.id] : savedValue(entry)
+    }
+
+    function setValue(entry: var, value: var) {
+        const next = Object.assign({}, pending)
+        if (value === savedValue(entry))
+            delete next[entry.id]
+        else
+            next[entry.id] = value
+        pending = next
+        asking = false
+    }
+
+    function anyNotDefault(): bool {
+        return entries.some(entry => editable(entry) && shownValue(entry) !== entry.default)
+    }
+
+    // Every entry back to its default, as pending changes
+    function resetAll() {
+        const next = {}
+        for (const entry of entries) {
+            if (editable(entry) && entry.default !== savedValue(entry))
+                next[entry.id] = entry.default
+        }
+        pending = next
+        asking = false
+    }
+
+    // Saves the pending changes and has every bar read them. False when a file couldn't be saved; its changes stay
+    // pending
+    function apply(): bool {
+        const byFile = Logic.changesByFile(entries, pending)
+        const saved = []
+        const problems = []
+        for (const file of Object.keys(byFile)) {
+            const merged = Logic.mergeSettings(readText(file), byFile[file].changes, byFile[file].defaults)
+            if (!merged.ok)
+                problems.push(qsTr("%1.json %2: fix or delete it").arg(file).arg(merged.error))
+            else if (!FileStore.write(settingsPath(file), merged.text))
+                problems.push(qsTr("Couldn't save %1.json").arg(file))
+            else
+                saved.push(file)
+        }
+        const left = {}
+        for (const entry of entries) {
+            if (entry.id in pending && saved.indexOf(entry.file) < 0)
+                left[entry.id] = pending[entry.id]
+        }
+        readFiles()
+        pending = left
+        asking = false
+        if (problems.length > 0)
+            message = problems.join("\n")
+        if (saved.length > 0 && Logic.uncovered(saved, PreferencesBus.announce(saved)).length > 0)
+            reloadNeeded = true
+        return problems.length === 0
+    }
+
+    // This bar's theme and layout read the saved files again, when they read any of them
+    function reloadBar(saved: var) {
+        const targets = [root.theme, root.bar]
+        for (const target of targets) {
+            const reads = target.settingsFiles ?? []
+            if (typeof target.reloadSettings === "function" && saved.some(file => reads.indexOf(file) >= 0)) {
+                target.reloadSettings()
+                PreferencesBus.cover(reads)
+            }
+        }
+    }
+
+    function applyAndClose() {
+        if (apply() && !reloadNeeded)
+            panel.close()
+    }
+
+    function discardAndClose() {
+        pending = ({})
+        asking = false
+        panel.close()
+    }
+
+    function reloadYasb() {
+        reloadNeeded = false
+        yasbc.start()
+    }
+
+    // Next to the widget on the bar's side away from the screen edge, kept on the screen
+    function placePopup() {
+        const start = mapToGlobal(0, 0)
+        const gap = settings.popupGap
+        let px = start.x + (width - panel.width) / 2
+        let py = edge === "bottom" ? start.y - panel.height - gap : start.y + height + gap
+        const screen = root.Screen
+        px = Math.max(screen.virtualX + 8, Math.min(px, screen.virtualX + screen.width - panel.width - 8))
+        py = Math.max(screen.virtualY + 8,
+            Math.min(py, screen.virtualY + screen.desktopAvailableHeight - panel.height - 8))
+        panel.x = Math.round(px)
+        panel.y = Math.round(py)
+    }
+
+    function togglePopup() {
+        if (panel.visible) {
+            panel.close()
+            return
+        }
+        readFiles()
+        pending = ({})
+        asking = false
+        placePopup()
+        panel.open()
+    }
+
+    implicitWidth: sideways ? iconText.implicitHeight : iconText.implicitWidth
+    implicitHeight: sideways ? iconText.implicitWidth : iconText.implicitHeight
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Button
+    Accessible.name: settings.tooltip
+    Accessible.onPressAction: togglePopup()
+    Keys.onReturnPressed: togglePopup()
+    Keys.onSpacePressed: togglePopup()
+
+    Component.onCompleted: logProblems()
+    onCheckedChanged: logProblems()
+    // The panel is a separate window, so hide it when the widget is destroyed
+    Component.onDestruction: panel.hide()
+
+    Process {
+        id: yasbc
+
+        command: ["yasbc.exe", "reload"]
+    }
+
+    Connections {
+        target: PreferencesBus
+        function onApplied(files: var) {
+            root.reloadBar(files)
+        }
+    }
+
+    // Hides the panel with the bar, and keeps it next to the widget when the bar moves or the panel grows
+    Connections {
+        target: root.Window.window
+        function onVisibleChanged() {
+            if (!root.Window.window?.visible)
+                panel.hide()
+        }
+        function onXChanged() { if (panel.visible) root.placePopup() }
+        function onYChanged() { if (panel.visible) root.placePopup() }
+    }
+
+    Connections {
+        target: panel
+        function onHeightChanged() { if (panel.visible) root.placePopup() }
+    }
+
+    // While changes are pending the panel is pinned, so losing focus or a press on the bar doesn't close it: it asks
+    Connections {
+        target: panel.window
+        function onActiveChanged() {
+            Qt.callLater(() => {
+                if (panel.visible && !panel.window.active && root.pendingCount > 0)
+                    root.asking = true
+            })
+        }
+    }
+
+    Connections {
+        target: panel.bar
+        ignoreUnknownSignals: true
+        function onPressed() {
+            if (panel.visible && root.pendingCount > 0)
+                root.asking = true
+        }
+    }
+
+    Text {
+        id: iconText
+
+        anchors.centerIn: parent
+        text: root.settings.icon
+        textFormat: Text.PlainText
+        rotation: root.settings.iconRotation
+        color: root.settings.textColor
+        font.family: root.settings.iconFont.family
+        font.weight: root.settings.iconFont.weight
+        font.variableAxes: root.settings.iconFont.variableAxes
+        font.pixelSize: root.settings.iconSize
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.togglePopup()
+    }
+
+    CatelierTooltip {
+        bar: root.bar
+        text: root.settings.tooltip
+    }
+
+    BackdropPopup {
+        id: panel
+
+        property real reveal: 0
+
+        // Escape and a close of the window come here too. With changes pending it asks; otherwise it's
+        // BackdropPopup's own close(), as YASB writes it
+        function close() {
+            if (root.pendingCount > 0) {
+                root.asking = true
+                return
+            }
+            if (!panel.window.visible || panel.closing)
+                return
+            panel.enter?.stop()
+            if (panel.exit) {
+                panel.closing = true
+                panel.exit.restart()
+            } else {
+                panel.window.hide()
+            }
+        }
+
+        title: root.settings.title
+        width: root.settings.popupWidth
+        height: Math.min(popupContent.implicitHeight, root.Screen.desktopAvailableHeight - 40)
+        anchor: root
+        font: root.settings.popupFont
+        theme: root.theme
+        backdropItem: surface
+        pinned: root.pendingCount > 0
+        enter: NumberAnimation {
+            target: panel
+            property: "reveal"
+            to: 1
+            duration: root.settings.popupOpenDuration
+            easing.type: Easing.OutCubic
+        }
+        exit: NumberAnimation {
+            target: panel
+            property: "reveal"
+            to: 0
+            duration: root.settings.popupCloseDuration
+            easing.type: Easing.InCubic
+        }
+        onVisibleChanged: {
+            if (!visible) {
+                reveal = 0
+                // Whatever closed it, changes still pending now are dropped
+                root.pending = ({})
+                root.asking = false
+            }
+        }
+
+        Rectangle {
+            id: surface
+
+            anchors.fill: parent
+            radius: root.settings.popupRadius
+            color: root.settings.popupColor
+            border.width: 1
+            border.color: root.settings.popupBorderColor
+            opacity: panel.reveal
+            scale: 0.85 + panel.reveal * 0.15
+            transformOrigin: root.edge === "bottom" ? Item.Bottom : Item.Top
+
+            ColumnLayout {
+                id: popupContent
+
+                anchors.fill: parent
+                spacing: 0
+
+                Text {
+                    Layout.fillWidth: true
+                    Layout.margins: root.settings.popupPadding
+                    text: root.settings.title
+                    textFormat: Text.PlainText
+                    color: root.settings.popupTextColor
+                    font: root.settings.popupTitleFont
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 1
+                    color: root.settings.popupDividerColor
+                }
+
+                Flickable {
+                    id: list
+
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.minimumHeight: 0
+                    Layout.preferredHeight: rows.implicitHeight + 2 * root.settings.popupPadding
+                    clip: true
+                    contentHeight: rows.implicitHeight + 2 * root.settings.popupPadding
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: ScrollBar {}
+
+                    ColumnLayout {
+                        id: rows
+
+                        x: root.settings.popupPadding
+                        y: root.settings.popupPadding
+                        width: list.width - 2 * root.settings.popupPadding
+                        spacing: root.settings.rowSpacing
+
+                        Text {
+                            Layout.fillWidth: true
+                            visible: root.entries.length === 0
+                            wrapMode: Text.Wrap
+                            text: qsTr("No settings to show")
+                            textFormat: Text.PlainText
+                            color: root.settings.popupSecondaryTextColor
+                            font: root.settings.popupFont
+                        }
+
+                        Repeater {
+                            model: root.entries
+
+                            ColumnLayout {
+                                id: row
+
+                                required property var modelData
+                                required property int index
+                                readonly property var entry: modelData
+                                readonly property var value: root.shownValue(entry)
+
+                                Layout.fillWidth: true
+                                spacing: 4
+                                enabled: root.editable(entry)
+                                opacity: enabled ? 1 : 0.5
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    Layout.topMargin: row.index > 0 ? root.settings.rowSpacing : 0
+                                    visible: row.entry.section !== ""
+                                    text: row.entry.section
+                                    textFormat: Text.PlainText
+                                    color: root.settings.popupSecondaryTextColor
+                                    font: root.settings.popupStrongFont
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: row.entry.label
+                                        textFormat: Text.PlainText
+                                        elide: Text.ElideRight
+                                        color: root.settings.popupTextColor
+                                        font: root.settings.popupFont
+                                    }
+
+                                    // The chosen swatch's name, or a number's value
+                                    Text {
+                                        visible: text !== ""
+                                        text: row.entry.style === "swatches" ? Logic.choiceLabel(row.entry, row.value)
+                                            : row.entry.type === "number" ? Logic.numberText(row.entry, row.value) : ""
+                                        textFormat: Text.PlainText
+                                        color: root.settings.popupSecondaryTextColor
+                                        font: root.settings.popupFont
+                                    }
+
+                                    Switch {
+                                        id: toggle
+
+                                        visible: row.entry.type === "toggle"
+                                        onToggled: root.setValue(row.entry, checked)
+
+                                        Binding on checked {
+                                            value: row.value === true
+                                        }
+                                    }
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    visible: row.entry.style === "buttons"
+                                    spacing: 4
+
+                                    Repeater {
+                                        model: row.entry.style === "buttons" ? row.entry.choices : []
+
+                                        Button {
+                                            required property var modelData
+
+                                            Layout.fillWidth: true
+                                            text: modelData.label
+                                            highlighted: modelData.value === row.value
+                                            onClicked: root.setValue(row.entry, modelData.value)
+                                        }
+                                    }
+                                }
+
+                                ComboBox {
+                                    id: dropdown
+
+                                    Layout.fillWidth: true
+                                    visible: row.entry.style === "dropdown"
+                                    model: row.entry.style === "dropdown" ? row.entry.choices : []
+                                    textRole: "label"
+                                    popup.popupType: Popup.Window
+                                    onActivated: index => root.setValue(row.entry, row.entry.choices[index].value)
+
+                                    Binding on currentIndex {
+                                        value: Logic.choiceIndex(row.entry, row.value)
+                                    }
+                                }
+
+                                Flow {
+                                    Layout.fillWidth: true
+                                    visible: row.entry.style === "swatches"
+                                    spacing: 6
+
+                                    Repeater {
+                                        model: row.entry.style === "swatches" ? row.entry.choices : []
+
+                                        Rectangle {
+                                            id: swatch
+
+                                            required property var modelData
+                                            readonly property bool chosen: modelData.value === row.value
+
+                                            width: root.settings.swatchSize
+                                            height: width
+                                            radius: width / 2
+                                            color: modelData.color !== "" ? modelData.color
+                                                : root.settings.popupDividerColor
+                                            border.width: chosen ? 2 : 0
+                                            border.color: root.settings.popupTextColor
+                                            Accessible.role: Accessible.RadioButton
+                                            Accessible.name: modelData.label
+                                            Accessible.checked: chosen
+
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: root.setValue(row.entry, swatch.modelData.value)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Slider {
+                                    id: slider
+
+                                    Layout.fillWidth: true
+                                    visible: row.entry.type === "number"
+                                    from: row.entry.min
+                                    to: row.entry.max
+                                    stepSize: row.entry.step
+                                    snapMode: Slider.SnapAlways
+                                    onMoved: root.setValue(row.entry, Logic.snapNumber(row.entry, value))
+
+                                    Binding on value {
+                                        when: !slider.pressed
+                                        value: row.entry.type === "number" ? row.value : 0
+                                    }
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    visible: row.entry.hint !== ""
+                                    wrapMode: Text.Wrap
+                                    text: row.entry.hint
+                                    textFormat: Text.PlainText
+                                    color: root.settings.popupSecondaryTextColor
+                                    font: root.settings.popupSmallFont
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 1
+                    color: root.settings.popupDividerColor
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.margins: root.settings.popupPadding
+                    spacing: root.settings.rowSpacing
+
+                    Text {
+                        Layout.fillWidth: true
+                        visible: root.message !== ""
+                        wrapMode: Text.Wrap
+                        text: root.message
+                        textFormat: Text.PlainText
+                        color: root.settings.criticalColor
+                        font: root.settings.popupSmallFont
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: !root.asking
+                        spacing: 8
+
+                        Button {
+                            text: qsTr("Reset to defaults")
+                            flat: true
+                            enabled: root.anyNotDefault()
+                            onClicked: root.resetAll()
+                        }
+
+                        Item {
+                            Layout.fillWidth: true
+                        }
+
+                        Button {
+                            visible: root.reloadNeeded
+                            text: qsTr("Reload YASB")
+                            onClicked: root.reloadYasb()
+                        }
+
+                        Button {
+                            text: qsTr("Apply")
+                            highlighted: true
+                            enabled: root.pendingCount > 0
+                            onClicked: root.apply()
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: root.asking
+                        spacing: 8
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: qsTr("Apply your changes?")
+                            textFormat: Text.PlainText
+                            color: root.settings.popupTextColor
+                            font: root.settings.popupStrongFont
+                        }
+
+                        Button {
+                            text: qsTr("Discard")
+                            onClicked: root.discardAndClose()
+                        }
+
+                        Button {
+                            text: qsTr("Apply")
+                            highlighted: true
+                            onClicked: root.applyAndClose()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
