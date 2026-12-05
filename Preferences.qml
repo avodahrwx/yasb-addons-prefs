@@ -31,6 +31,9 @@ Item {
         // Segoe Fluent's "more" dots, turned upright
         property string icon: "\ue712"
         property real iconRotation: 90
+        // How wide the button is on the bar. 6 suits the thin upright dots; give a wider icon more, such as its
+        // iconSize. Fonts don't report a glyph's drawn width reliably, so it isn't measured
+        property int buttonWidth: 6
         property font iconFont
         iconFont.family: theme.bar.iconFont.family
         iconFont.weight: theme.bar.iconFont.weight
@@ -90,7 +93,7 @@ Item {
     property bool applying: false
     // Whether a saved file is read by no bar's theme or layout, so only a reload brings it in
     property bool reloadNeeded: false
-    // A glyph turned a quarter takes its height across the bar
+    // A glyph turned a quarter takes its width along the bar's height
     readonly property bool sideways: Math.abs(settings.iconRotation % 180) === 90
 
     function logProblems() {
@@ -260,7 +263,7 @@ Item {
         panel.open()
     }
 
-    implicitWidth: sideways ? iconText.implicitHeight : iconText.implicitWidth
+    implicitWidth: settings.buttonWidth
     implicitHeight: sideways ? iconText.implicitWidth : iconText.implicitHeight
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
