@@ -75,8 +75,8 @@ Item {
 
     readonly property string edge: bar.edge
     readonly property bool shown: true
-    readonly property var checked: Logic.checkEntries(settings.items)
-    readonly property var entries: checked.entries
+    readonly property var checkResult: Logic.checkEntries(settings.items)
+    readonly property var entries: checkResult.entries
     // Each settings file as the panel last read it: { addon id: { ok, values, error } }
     property var files: ({})
     // Changes not applied yet: { entry id: value }
@@ -92,7 +92,7 @@ Item {
     readonly property bool sideways: Math.abs(settings.iconRotation % 180) === 90
 
     function logProblems() {
-        for (const problem of checked.problems)
+        for (const problem of checkResult.problems)
             console.warn(`Preferences: ${problem}`)
     }
 
@@ -100,9 +100,11 @@ Item {
         return settings.settingsFolder + "\\" + file + ".json"
     }
 
-    function readText(file: string): string {
+    // A settings file's text and whether it exists. An existing file that can't be read has no text
+    function readText(file: string): var {
         const path = settingsPath(file)
-        return FileStore.exists(path) ? FileStore.read(path) : ""
+        const exists = FileStore.exists(path)
+        return { exists: exists, text: exists ? FileStore.read(path) : "" }
     }
 
     // Reads every file the entries name, and notes the broken ones in the footer
@@ -112,7 +114,8 @@ Item {
         for (const entry of entries) {
             if (entry.file in result)
                 continue
-            result[entry.file] = Logic.parseSettings(readText(entry.file))
+            const read = readText(entry.file)
+            result[entry.file] = Logic.parseSettings(read.text, read.exists)
             if (!result[entry.file].ok)
                 broken.push(qsTr("%1.json %2: fix or delete it").arg(entry.file).arg(result[entry.file].error))
         }
@@ -167,7 +170,8 @@ Item {
         const saved = []
         const problems = []
         for (const file of Object.keys(byFile)) {
-            const merged = Logic.mergeSettings(readText(file), byFile[file].changes, byFile[file].defaults)
+            const read = readText(file)
+            const merged = Logic.mergeSettings(read.text, read.exists, byFile[file].changes, byFile[file].defaults)
             if (!merged.ok)
                 problems.push(qsTr("%1.json %2: fix or delete it").arg(file).arg(merged.error))
             else if (!FileStore.write(settingsPath(file), merged.text))
@@ -213,6 +217,7 @@ Item {
         panel.close()
     }
 
+    // The button stays until the reload starts; onFailed in the Process brings it back
     function reloadYasb() {
         reloadNeeded = false
         yasbc.start()
@@ -254,7 +259,7 @@ Item {
     Keys.onSpacePressed: togglePopup()
 
     Component.onCompleted: logProblems()
-    onCheckedChanged: logProblems()
+    onCheckResultChanged: logProblems()
     // The panel is a separate window, so hide it when the widget is destroyed
     Component.onDestruction: panel.hide()
 
@@ -262,12 +267,19 @@ Item {
         id: yasbc
 
         command: ["yasbc.exe", "reload"]
+        onFailed: error => {
+            root.reloadNeeded = true
+            root.message = qsTr("Couldn't run yasbc reload")
+        }
     }
 
     Connections {
         target: PreferencesBus
         function onApplied(files: var) {
             root.reloadBar(files)
+            // A panel open on another screen shows the saved values
+            if (panel.visible)
+                root.readFiles()
         }
     }
 
@@ -338,7 +350,8 @@ Item {
         property real reveal: 0
 
         // Escape and a close of the window come here too. With changes pending it asks; otherwise it's
-        // BackdropPopup's own close(), as YASB writes it
+        // BackdropPopup's own close(), as YASB writes it. It mirrors BackdropPopup.close() from YASB's source as of
+        // commit 6475c963 (2026-12-02), so a later change there needs the same change here
         function close() {
             if (root.pendingCount > 0) {
                 root.asking = true
@@ -537,6 +550,9 @@ Item {
                                     model: row.entry.style === "dropdown" ? row.entry.choices : []
                                     textRole: "label"
                                     popup.popupType: Popup.Window
+                                    // Its window is made once and reused, and Windows shows it again under the
+                                    // panel raised since; raising it before it shows keeps it in front
+                                    popup.onAboutToShow: popup.contentItem.Window.window?.raise()
                                     onActivated: index => root.setValue(row.entry, row.entry.choices[index].value)
 
                                     Binding on currentIndex {

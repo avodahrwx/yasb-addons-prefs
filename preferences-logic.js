@@ -121,10 +121,14 @@ function checkEntries(items) {
     return { entries: entries, problems: problems }
 }
 
-// A settings file's text as its values. "" is a file with no values; anything but one JSON object is an error
-function parseSettings(text) {
-    if (String(text).trim() === "")
+// A settings file's text as its values. No text is a file with no values when there is no file yet, and an error when
+// the file exists, since a file that can't be read comes back as "". Anything but one JSON object is an error
+function parseSettings(text, exists) {
+    if (String(text).trim() === "") {
+        if (exists === true)
+            return { ok: false, values: {}, error: "is empty or couldn't be read" }
         return { ok: true, values: {}, error: "" }
+    }
     var parsed
     try {
         parsed = JSON.parse(text)
@@ -190,8 +194,8 @@ function changesByFile(entries, pending) {
 
 // A file's text with the changes set, and keys equal to their default removed so the file keeps only real changes.
 // A file that isn't one JSON object is refused, so a hand edit is never lost
-function mergeSettings(text, changes, defaults) {
-    var parsed = parseSettings(text)
+function mergeSettings(text, exists, changes, defaults) {
+    var parsed = parseSettings(text, exists)
     if (!parsed.ok)
         return { ok: false, text: "", error: parsed.error }
     var result = {}
