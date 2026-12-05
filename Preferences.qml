@@ -86,6 +86,8 @@ Item {
     property string message: ""
     // Whether the footer asks to apply or discard, after a try to close with changes pending
     property bool asking: false
+    // Whether apply() is announcing its save, which this widget hears too
+    property bool applying: false
     // Whether a saved file is read by no bar's theme or layout, so only a reload brings it in
     property bool reloadNeeded: false
     // A glyph turned a quarter takes its height across the bar
@@ -189,8 +191,17 @@ Item {
         asking = false
         if (problems.length > 0)
             message = problems.join("\n")
-        if (saved.length > 0 && Logic.uncovered(saved, PreferencesBus.announce(saved)).length > 0)
-            reloadNeeded = true
+        if (saved.length > 0) {
+            let covered = []
+            applying = true
+            try {
+                covered = PreferencesBus.announce(saved)
+            } finally {
+                applying = false
+            }
+            if (Logic.uncovered(saved, covered).length > 0)
+                reloadNeeded = true
+        }
         return problems.length === 0
     }
 
@@ -217,7 +228,7 @@ Item {
         panel.close()
     }
 
-    // The button stays until the reload starts; onFailed in the Process brings it back
+    // The button hides at once; onFailed in the Process brings it back when the reload can't start
     function reloadYasb() {
         reloadNeeded = false
         yasbc.start()
@@ -278,7 +289,8 @@ Item {
         function onApplied(files: var) {
             root.reloadBar(files)
             // A panel open on another screen shows the saved values
-            if (panel.visible)
+            // The copy that applied already read its files
+            if (panel.visible && !root.applying)
                 root.readFiles()
         }
     }
