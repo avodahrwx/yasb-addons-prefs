@@ -1,11 +1,12 @@
 # Prefs
 
-A button for the [YASB](https://github.com/amnweb/yasb) bar that opens a short panel of settings, picked by whoever put
-your setup together: a theme's flavor and accent, a bar's border, a widget's options. You change them in one place,
-without knowing which addon holds which setting or editing any files.
+A button for the [YASB](https://github.com/amnweb/yasb) bar that opens one short panel for the settings of your whole
+setup: a theme's flavor and accent, a bar's border, a widget's options. You change them in one place, without knowing
+which addon holds which setting or editing any files.
 
-Changes show on the bar as soon as you press **Apply**. If you close the panel with changes you haven't applied, it
-asks whether to keep them.
+The settings come from the addons themselves. Add a widget that supports Prefs to your bar, and its settings show in
+the panel with nothing to set up, next to those of your theme and layout. Changes show on the bar as soon as you press
+**Apply**. If you close the panel with changes you haven't applied, it asks whether to keep them.
 
 It needs YASB 3.
 
@@ -19,9 +20,8 @@ YASB puts it in `widgets\avodahrwx.prefs` in your config folder.
 
 ## Use it
 
-On its own the panel is empty: the entries come from a settings copy of the widget, which lists the settings to show.
-A setup made for Prefs, such as [Catelier](https://github.com/avodahrwx/catelier), comes with one. To make your own,
-save this as `widgets\MyPrefs\MyPrefs.qml` in your config folder:
+A setup made for Prefs, such as [Catelier](https://github.com/avodahrwx/catelier), already has it on the bar. To add
+it to your own, save this as `widgets\MyPrefs\MyPrefs.qml` in your config folder:
 
 ```qml
 import QtQuick
@@ -30,26 +30,33 @@ import "../avodahrwx.prefs" as Addon
 Addon.Prefs {
     settings {
         title: qsTr("My setup")
-        items: [
-            { label: qsTr("Accent"), file: "avodahrwx.purrlescence", key: "accent", type: "choice", default: "mauve",
-              choices: [{ value: "mauve", color: "#cba6f7" }, { value: "blue", color: "#89b4fa" }] },
-        ]
     }
 }
 ```
 
-Then add `MyPrefs` to a slot on each bar in `config.yaml`.
+Then add `MyPrefs` to a slot on each bar in `config.yaml`. The panel shows the settings of every addon on your bars
+that supports Prefs. If none of them do yet, it says there are no settings to show.
 
-[AUTHORS.md](AUTHORS.md) covers the rest: every kind of entry, the widget's options, and how to make your own theme,
-layout or widget read its settings.
+[AUTHORS.md](AUTHORS.md) covers the rest: how to make your own theme, layout or widget show its settings in the panel,
+how to list entries of your own, and the widget's options.
 
 ## Where the settings go
 
-Each addon's settings are in `%LOCALAPPDATA%\YASB\settings\<addon id>.json`, outside your config folder, so updates
-never touch them. The file holds only what you changed. You can edit it by hand; run `yasbc reload` to see the change.
+Your whole setup's settings are in one file, `%LOCALAPPDATA%\YASB\settings\<setup id>.json`, with a section for each
+addon. The setup id is the `id` in your config folder's `manifest.json`, such as `avodahrwx.catelier`, or `config`
+when there isn't one. The file sits outside your config folder, so updates never touch it, and holds only what you
+changed:
 
-The widget reads and writes only the settings files its entries name, and runs `yasbc reload` when you press
-**Reload YASB**. Nothing is sent anywhere.
+```json
+{
+  "avodahrwx.purrlescence": { "accent": "blue" }
+}
+```
+
+You can edit it by hand; run `yasbc reload` to see the change.
+
+The widget reads your config folder's `manifest.json` and reads and writes only that settings file. It runs
+`yasbc reload` when you press **Reload YASB**. Nothing is sent anywhere.
 
 ## License
 

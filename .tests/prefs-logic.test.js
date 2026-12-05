@@ -4,17 +4,17 @@ const assert = require("node:assert/strict")
 const path = require("node:path")
 
 const logic = require(path.join(__dirname, "..", "prefs-logic.js"))
-const file = "avodahrwx.purrlescence"
-const border = { label: "Border", file, key: "barBorder", type: "choice", default: "muted",
+const addon = "avodahrwx.purrlescence"
+const border = { label: "Border", addon, key: "barBorder", type: "choice", default: "muted",
     choices: [{ value: "none", label: "None" }, { value: "muted", label: "Muted" },
         { value: "accent", label: "Accent" }] }
-const flavor = { label: "Flavor", file, key: "flavor", type: "choice", default: "auto",
+const flavor = { label: "Flavor", addon, key: "flavor", type: "choice", default: "auto",
     choices: ["auto", "latte", "frappe", "macchiato", "mocha"] }
-const accent = { label: "Accent", file, key: "accent", type: "choice", default: "mauve",
+const accent = { label: "Accent", addon, key: "accent", type: "choice", default: "mauve",
     choices: [{ value: "mauve", color: "#cba6f7" }, { value: "blue", color: "#89b4fa" }] }
-const corners = { section: "Bar", label: "Corners", file, key: "radius", type: "number", min: 0, max: 20, step: 2,
+const corners = { section: "Bar", label: "Corners", addon, key: "radius", type: "number", min: 0, max: 20, step: 2,
     unit: "px", default: 8 }
-const seconds = { label: "Seconds", hint: "On the clock", file: "avodahrwx.clock", key: "seconds", type: "toggle",
+const seconds = { label: "Seconds", hint: "On the clock", addon: "avodahrwx.clock", key: "seconds", type: "toggle",
     default: false }
 
 function entry(item) {
@@ -39,30 +39,30 @@ test("entries: ids, normalized choices and styles", () => {
 test("entries: broken items are left out, each with a reason", () => {
     const broken = [
         "text",
-        { file, key: "a", type: "toggle", default: true },
-        { label: "A", file: "..\\evil", key: "a", type: "toggle", default: true },
-        { label: "A", file, type: "toggle", default: true },
-        { label: "A", file, key: "a", type: "text", default: "" },
-        { label: "A", file, key: "a", type: "choice", choices: [], default: "x" },
-        { label: "A", file, key: "a", type: "choice", choices: ["x"], default: "y" },
-        { label: "A", file, key: "a", type: "choice", choices: [{ value: {} }], default: "x" },
-        { label: "A", file, key: "a", type: "toggle", default: "yes" },
-        { label: "A", file, key: "a", type: "number", min: 0, max: 10, default: 5 },
-        { label: "A", file, key: "a", type: "number", min: 10, max: 0, step: 1, default: 5 },
-        { label: "A", file, key: "a", type: "number", min: 0, max: 10, step: 1, default: 11 },
+        { addon, key: "a", type: "toggle", default: true },
+        { label: "A", addon: "..\\evil", key: "a", type: "toggle", default: true },
+        { label: "A", addon, type: "toggle", default: true },
+        { label: "A", addon, key: "a", type: "text", default: "" },
+        { label: "A", addon, key: "a", type: "choice", choices: [], default: "x" },
+        { label: "A", addon, key: "a", type: "choice", choices: ["x"], default: "y" },
+        { label: "A", addon, key: "a", type: "choice", choices: [{ value: {} }], default: "x" },
+        { label: "A", addon, key: "a", type: "toggle", default: "yes" },
+        { label: "A", addon, key: "a", type: "number", min: 0, max: 10, default: 5 },
+        { label: "A", addon, key: "a", type: "number", min: 10, max: 0, step: 1, default: 5 },
+        { label: "A", addon, key: "a", type: "number", min: 0, max: 10, step: 1, default: 11 },
     ]
     const { entries, problems } = logic.checkEntries(broken)
     assert.equal(entries.length, 0)
     assert.equal(problems.length, broken.length)
     assert.match(problems[1], /^Item 2 needs a label/)
-    assert.match(problems[2], /^Item 3 \(A\) needs a file/)
+    assert.match(problems[2], /^Item 3 \(A\) needs an addon/)
     assert.match(problems[4], /must be choice, toggle or number/)
 })
 
-test("entries: a second item with the same file and key is left out", () => {
+test("entries: a second item with the same addon and key is left out", () => {
     const { entries, problems } = logic.checkEntries([border, { ...border, label: "Again" }])
     assert.equal(entries.length, 1)
-    assert.match(problems[0], /^Item 2 \(Again\) has the same file and key/)
+    assert.match(problems[0], /^Item 2 \(Again\) has the same addon and key/)
 })
 
 test("entries: items that aren't a list make no entries", () => {
@@ -71,13 +71,13 @@ test("entries: items that aren't a list make no entries", () => {
 
 test("an existing file with no text is unreadable, so it is refused", () => {
     const refused = "is empty or couldn't be read"
+    const change = { [addon]: { changes: { radius: 4 }, defaults: { radius: 8 } } }
     assert.deepEqual(logic.parseSettings("", true), { ok: false, values: {}, error: refused })
     assert.deepEqual(logic.parseSettings(" \n", true), { ok: false, values: {}, error: refused })
-    assert.deepEqual(logic.mergeSettings("", true, { radius: 4 }, { radius: 8 }),
-        { ok: false, text: "", error: refused })
+    assert.deepEqual(logic.mergeSettings("", true, change), { ok: false, text: "", error: refused })
     assert.deepEqual(logic.parseSettings("", false), { ok: true, values: {}, error: "" })
-    assert.deepEqual(logic.mergeSettings("", false, { radius: 4 }, { radius: 8 }),
-        { ok: true, text: '{\n  "radius": 4\n}\n', error: "" })
+    assert.deepEqual(logic.mergeSettings("", false, change),
+        { ok: true, text: '{\n  "avodahrwx.purrlescence": {\n    "radius": 4\n  }\n}\n', error: "" })
 })
 
 test("parsing a settings file", () => {
@@ -90,7 +90,26 @@ test("parsing a settings file", () => {
     assert.deepEqual(logic.parseSettings("null", true), { ok: false, values: {}, error: "should hold one JSON object" })
 })
 
-test("a file's value, or the default when it doesn't fit", () => {
+test("an addon's section of the file", () => {
+    const file = logic.parseSettings('{ "a.one": { "accent": "blue" }, "a.two": 5 }', true)
+    assert.deepEqual(logic.sectionOf(file, "a.one"), { ok: true, values: { accent: "blue" }, error: "" })
+    assert.deepEqual(logic.sectionOf(file, "a.three"), { ok: true, values: {}, error: "" })
+    assert.deepEqual(logic.sectionOf(file, "a.two"),
+        { ok: false, values: {}, error:'has a "a.two" that isn\'t an object' })
+    const broken = logic.parseSettings("{", true)
+    assert.deepEqual(logic.sectionOf(broken, "a.one"), { ok: false, values: {}, error: "isn't valid JSON" })
+})
+
+test("the setup id comes from the config's manifest", () => {
+    assert.equal(logic.setupId('{ "id": "avodahrwx.catelier", "type": "config" }'), "avodahrwx.catelier")
+    assert.equal(logic.setupId(""), "config")
+    assert.equal(logic.setupId("{ broken"), "config")
+    assert.equal(logic.setupId('{ "title": "Mine" }'), "config")
+    assert.equal(logic.setupId('{ "id": "..\\\\evil" }'), "config")
+    assert.equal(logic.setupId('["avodahrwx.catelier"]'), "config")
+})
+
+test("a section's value, or the default when it doesn't fit", () => {
     assert.equal(logic.valueFor(entry(border), { barBorder: "accent" }), "accent")
     assert.equal(logic.valueFor(entry(border), { barBorder: "loud" }), "muted")
     assert.equal(logic.valueFor(entry(border), {}), "muted")
@@ -115,30 +134,76 @@ test("choices and numbers as the panel shows them", () => {
     assert.equal(logic.snapNumber(tenths, 0.30000000000000004), 0.3)
 })
 
-test("pending changes grouped by file", () => {
+test("pending changes grouped by section", () => {
     const { entries } = logic.checkEntries([border, corners, seconds])
     const pending = { "avodahrwx.purrlescence/barBorder": "accent", "avodahrwx.clock/seconds": true }
-    assert.deepEqual(logic.changesByFile(entries, pending), {
+    assert.deepEqual(logic.changesBySection(entries, pending), {
         "avodahrwx.purrlescence": { changes: { barBorder: "accent" }, defaults: { barBorder: "muted" } },
         "avodahrwx.clock": { changes: { seconds: true }, defaults: { seconds: false } },
     })
-    assert.deepEqual(logic.changesByFile(entries, {}), {})
+    assert.deepEqual(logic.changesBySection(entries, {}), {})
 })
 
-test("merging changes into a file", () => {
-    const defaults = { barBorder: "muted", radius: 8 }
-    assert.deepEqual(logic.mergeSettings("", false, { barBorder: "accent" }, defaults),
-        { ok: true, text: '{\n  "barBorder": "accent"\n}\n', error: "" })
-    assert.deepEqual(
-        logic.mergeSettings('{ "accent": "blue", "barBorder": "none" }', true, { barBorder: "muted" }, defaults),
-        { ok: true, text: '{\n  "accent": "blue"\n}\n', error: "" })
-    assert.deepEqual(logic.mergeSettings('{ "radius": 4 }', true, { radius: 8 }, defaults),
+test("merging changes into the file's sections", () => {
+    const purr = changes => ({ [addon]: { changes, defaults: { barBorder: "muted", radius: 8 } } })
+    const json = value => JSON.stringify(value, null, 2) + "\n"
+    assert.deepEqual(logic.mergeSettings("", false, purr({ barBorder: "accent" })),
+        { ok: true, text: json({ [addon]: { barBorder: "accent" } }), error: "" })
+    // Other sections and other keys stay as they were
+    const before = JSON.stringify(
+        { "john.weather": { units: "metric" }, [addon]: { accent: "blue", barBorder: "none" } })
+    assert.deepEqual(logic.mergeSettings(before, true, purr({ barBorder: "muted" })),
+        { ok: true, text: json({ "john.weather": { units: "metric" }, [addon]: { accent: "blue" } }), error: "" })
+    // A section left empty goes, and a file left empty is {}
+    assert.deepEqual(logic.mergeSettings(JSON.stringify({ [addon]: { radius: 4 } }), true, purr({ radius: 8 })),
         { ok: true, text: "{}\n", error: "" })
-    assert.deepEqual(logic.mergeSettings("{ broken", true, { radius: 4 }, defaults),
+    // Two sections at once
+    const both = { ...purr({ radius: 4 }),
+        "john.weather": { changes: { units: "imperial" }, defaults: { units: "metric" } } }
+    assert.deepEqual(logic.mergeSettings("", false, both),
+        { ok: true, text: json({ [addon]: { radius: 4 }, "john.weather": { units: "imperial" } }), error: "" })
+    // Refused: a broken file, or a section to change that isn't an object
+    assert.deepEqual(logic.mergeSettings("{ broken", true, purr({ radius: 4 })),
         { ok: false, text: "", error: "isn't valid JSON" })
+    assert.deepEqual(logic.mergeSettings(JSON.stringify({ [addon]: "blue" }), true, purr({ radius: 4 })),
+        { ok: false, text: "", error: 'has a "avodahrwx.purrlescence" that isn\'t an object' })
 })
 
-test("saved files that no bar reloads", () => {
+test("gathering the author's items and the addons' offers", () => {
+    const own = { label: "Weekday", addon: "john.clock", key: "weekday", type: "toggle", default: true }
+    const units = { label: "Units", key: "units", type: "choice", default: "metric", choices: ["metric", "imperial"] }
+    const city = { section: "Place", label: "City", key: "city", type: "choice", default: "a", choices: ["a", "b"] }
+    const offers = [
+        { addon: "john.weather", title: "Weather", items: [units, { ...city, addon: "someone.else" }] },
+        { addon: "john.clock", title: "Clock", items: [{ label: "Weekday", key: "weekday", type: "toggle",
+            default: false }, { label: "Seconds", key: "seconds", type: "toggle", default: false }] },
+        // The same addon again, from another bar
+        { addon: "john.weather", title: "Weather", items: [units] },
+    ]
+    const { items, names } = logic.gatherItems([own], offers)
+    assert.deepEqual(items.map(item => item.addon + "/" + item.key),
+        ["john.clock/weekday", "john.weather/units", "john.weather/city", "john.clock/seconds"])
+    // The addon's title heads its first item; an item with its own section keeps it
+    assert.deepEqual(items.map(item => item.section), [undefined, "Weather", "Place", "Clock"])
+    assert.deepEqual(names, ["Item 1", "john.weather item 1", "john.weather item 2", "john.clock item 2"])
+    // The offers themselves aren't changed
+    assert.equal(units.addon, undefined)
+    const { entries, problems } = logic.checkEntries(items, names)
+    assert.deepEqual(problems, [])
+    assert.equal(entries.length, 4)
+})
+
+test("gathering: broken offers are skipped, broken items named by their addon", () => {
+    const { items, names } = logic.gatherItems(undefined,
+        [null, { title: "No id", items: [] }, { addon: "john.weather", items: "none" },
+         { addon: "john.clock", items: [{ label: "Bad", key: "x", type: "text", default: "" }] }])
+    assert.equal(items.length, 1)
+    assert.equal(items[0].section, "john.clock")
+    const { problems } = logic.checkEntries(items, names)
+    assert.match(problems[0], /^john\.clock item 1 \(Bad\) has type "text"/)
+})
+
+test("saved sections that no addon reloads", () => {
     assert.deepEqual(logic.uncovered(["a", "b"], ["b", "c"]), ["a"])
     assert.deepEqual(logic.uncovered(["a"], ["a"]), [])
 })

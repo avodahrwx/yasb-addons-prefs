@@ -1,12 +1,12 @@
-// The rules behind the Prefs widget: checking the author's entries, reading settings files and merging changes
-// into them. Plain JavaScript: QML imports it with `import "prefs-logic.js" as Logic`, and Node loads it for the
-// tests.
+// The rules behind the Prefs widget: gathering and checking the entries, reading the setup's settings file and merging
+// changes into its sections. Plain JavaScript: QML imports it with `import "prefs-logic.js" as Logic`, and Node loads
+// it for the tests.
 
 var TYPES = ["choice", "toggle", "number"]
 // A choice with up to this many options is a row of buttons; more make a dropdown
 var MAX_BUTTONS = 4
-// An addon id names a file, so it may hold only these characters
-var FILE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
+// An addon id names a section, and a setup id names a file, so they may hold only these characters
+var ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 
 function isObject(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -45,8 +45,8 @@ function itemProblem(item) {
         return "isn't an object"
     if (!isText(item.label))
         return "needs a label"
-    if (!isText(item.file) || !FILE_ID.test(item.file))
-        return "needs a file: an addon id such as avodahrwx.purrlescence"
+    if (!isText(item.addon) || !ID.test(item.addon))
+        return "needs an addon: an addon id such as avodahrwx.purrlescence"
     if (!isText(item.key))
         return "needs a key"
     if (TYPES.indexOf(item.type) < 0)
@@ -82,9 +82,9 @@ function makeEntry(item) {
     }
     var number = item.type === "number"
     return {
-        id: item.file + "/" + item.key,
+        id: item.addon + "/" + item.key,
         label: item.label,
-        file: item.file,
+        addon: item.addon,
         key: item.key,
         type: item.type,
         default: item.default,
@@ -99,26 +99,78 @@ function makeEntry(item) {
     }
 }
 
-// The author's items, checked. An item that breaks the rules is left out, with a line in problems saying why
-function checkEntries(items) {
+// The items, checked. An item that breaks the rules is left out, with a line in problems saying why. names, when given,
+// names each item in those lines; otherwise it's "Item 1" and so on
+function checkEntries(items, names) {
     var entries = []
     var problems = []
     var seen = {}
     var list = Array.isArray(items) ? items : []
     for (var i = 0; i < list.length; i++) {
         var item = list[i]
-        var name = "Item " + (i + 1) + (isObject(item) && isText(item.label) ? " (" + item.label + ")" : "")
+        var name = (Array.isArray(names) && isText(names[i]) ? names[i] : "Item " + (i + 1))
+            + (isObject(item) && isText(item.label) ? " (" + item.label + ")" : "")
         var problem = itemProblem(item)
-        if (problem === "" && has(seen, item.file + "/" + item.key))
-            problem = "has the same file and key as an earlier item"
+        if (problem === "" && has(seen, item.addon + "/" + item.key))
+            problem = "has the same addon and key as an earlier item"
         if (problem !== "") {
             problems.push(name + " " + problem)
             continue
         }
-        seen[item.file + "/" + item.key] = true
+        seen[item.addon + "/" + item.key] = true
         entries.push(makeEntry(item))
     }
     return { entries: entries, problems: problems }
+}
+
+// The author's items, then the items each addon offers through its prefsItems, as { items, names } for checkEntries.
+// offers is a list of { addon, title, items }, in the order the addons were found; an addon found twice, on another
+// bar, counts once. An offered item is put in its addon's section whatever it says, and the first one without a
+// section of its own gets the addon's title as its heading. An offered item whose addon and key the author already
+// lists is left out, so the author's version wins
+function gatherItems(items, offers) {
+    var result = Array.isArray(items) ? items.slice() : []
+    var names = result.map(function (item, i) { return "Item " + (i + 1) })
+    var taken = {}
+    result.forEach(function (item) {
+        if (isObject(item))
+            taken[item.addon + "/" + item.key] = true
+    })
+    var seen = {}
+    var list = Array.isArray(offers) ? offers : []
+    for (var i = 0; i < list.length; i++) {
+        var offer = list[i]
+        if (!isObject(offer) || !isText(offer.addon) || has(seen, offer.addon) || !Array.isArray(offer.items))
+            continue
+        seen[offer.addon] = true
+        var titled = false
+        for (var j = 0; j < offer.items.length; j++) {
+            var item = offer.items[j]
+            if (isObject(item)) {
+                if (has(taken, offer.addon + "/" + item.key))
+                    continue
+                item = Object.assign({}, item, { addon: offer.addon })
+                if (!titled && !isText(item.section))
+                    item.section = isText(offer.title) ? offer.title : offer.addon
+                titled = true
+            }
+            result.push(item)
+            names.push(offer.addon + " item " + (j + 1))
+        }
+    }
+    return { items: result, names: names }
+}
+
+// The setup's id, from the text of the config folder's manifest.json, or "config" when it has no usable id
+function setupId(manifestText) {
+    try {
+        var manifest = JSON.parse(manifestText)
+        if (isObject(manifest) && typeof manifest.id === "string" && ID.test(manifest.id))
+            return manifest.id
+    } catch (error) {
+        // No manifest, or a broken one
+    }
+    return "config"
 }
 
 // A settings file's text as its values. No text is a file with no values when there is no file yet, and an error when
@@ -140,6 +192,18 @@ function parseSettings(text, exists) {
     return { ok: true, values: parsed, error: "" }
 }
 
+// One addon's section of the parsed file. A missing section has no values; one that isn't an object is an error, and
+// so is a file that couldn't be parsed
+function sectionOf(file, addon) {
+    if (!file.ok)
+        return { ok: false, values: {}, error: file.error }
+    if (!has(file.values, addon))
+        return { ok: true, values: {}, error: "" }
+    if (!isObject(file.values[addon]))
+        return { ok: false, values: {}, error: "has a \"" + addon + "\" that isn't an object" }
+    return { ok: true, values: file.values[addon], error: "" }
+}
+
 function fits(entry, value) {
     if (entry.type === "choice")
         return choiceIndex(entry, value) >= 0
@@ -148,7 +212,7 @@ function fits(entry, value) {
     return isNumber(value) && value >= entry.min && value <= entry.max
 }
 
-// The file's value when it fits the entry, otherwise the entry's default
+// The section's value when it fits the entry, otherwise the entry's default
 function valueFor(entry, values) {
     return has(values, entry.key) && fits(entry, values[entry.key]) ? values[entry.key] : entry.default
 }
@@ -177,44 +241,58 @@ function snapNumber(entry, value) {
     return Number(Math.min(entry.max, snapped).toFixed(10))
 }
 
-// Pending changes, { entry id: value }, as { file: { changes: { key: value }, defaults: { key: default } } }
-function changesByFile(entries, pending) {
+// Pending changes, { entry id: value }, as { addon: { changes: { key: value }, defaults: { key: default } } }
+function changesBySection(entries, pending) {
     var result = {}
     for (var i = 0; i < entries.length; i++) {
         var entry = entries[i]
         if (!has(pending, entry.id))
             continue
-        if (!has(result, entry.file))
-            result[entry.file] = { changes: {}, defaults: {} }
-        result[entry.file].changes[entry.key] = pending[entry.id]
-        result[entry.file].defaults[entry.key] = entry.default
+        if (!has(result, entry.addon))
+            result[entry.addon] = { changes: {}, defaults: {} }
+        result[entry.addon].changes[entry.key] = pending[entry.id]
+        result[entry.addon].defaults[entry.key] = entry.default
     }
     return result
 }
 
-// A file's text with the changes set, and keys equal to their default removed so the file keeps only real changes.
-// A file that isn't one JSON object is refused, so a hand edit is never lost
-function mergeSettings(text, exists, changes, defaults) {
+// The file's text with each section's changes set. A key set to its default is removed, and so is a section left
+// empty, so the file keeps only real changes. A file that isn't one JSON object, or a section to change that isn't an
+// object, is refused, so a hand edit is never lost
+function mergeSettings(text, exists, bySection) {
     var parsed = parseSettings(text, exists)
     if (!parsed.ok)
         return { ok: false, text: "", error: parsed.error }
     var result = {}
-    for (var key in parsed.values)
-        result[key] = parsed.values[key]
-    for (var name in changes) {
-        if (changes[name] === defaults[name])
-            delete result[name]
+    for (var name in parsed.values)
+        result[name] = parsed.values[name]
+    for (var addon in bySection) {
+        var section = sectionOf(parsed, addon)
+        if (!section.ok)
+            return { ok: false, text: "", error: section.error }
+        var values = {}
+        for (var key in section.values)
+            values[key] = section.values[key]
+        var changes = bySection[addon].changes
+        for (var changed in changes) {
+            if (changes[changed] === bySection[addon].defaults[changed])
+                delete values[changed]
+            else
+                values[changed] = changes[changed]
+        }
+        if (Object.keys(values).length === 0)
+            delete result[addon]
         else
-            result[name] = changes[name]
+            result[addon] = values
     }
     return { ok: true, text: JSON.stringify(result, null, 2) + "\n", error: "" }
 }
 
-// The saved files that no bar's theme or layout reads
-function uncovered(files, covered) {
-    return files.filter(function (file) { return covered.indexOf(file) < 0 })
+// The saved sections that no addon on a bar read again
+function uncovered(sections, covered) {
+    return sections.filter(function (section) { return covered.indexOf(section) < 0 })
 }
 
 if (typeof module !== "undefined")
-    module.exports = { checkEntries, parseSettings, valueFor, choiceIndex, choiceLabel, numberText, snapNumber,
-        changesByFile, mergeSettings, uncovered }
+    module.exports = { checkEntries, gatherItems, setupId, parseSettings, sectionOf, valueFor, choiceIndex, choiceLabel,
+        numberText, snapNumber, changesBySection, mergeSettings, uncovered }

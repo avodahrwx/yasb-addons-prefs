@@ -9,11 +9,12 @@ import Yasb.Common
 import Yasb.Themes
 import "prefs-logic.js" as Logic
 
-// Prefs: a small panel of settings that the author of a setup picks, such as the theme's flavor, accent and bar
-// border. Each entry is one key in an addon's settings file, %LOCALAPPDATA%\YASB\settings\<addon id>.json. Apply saves
-// the files and has each bar's theme and layout read them again, through their reloadSettings(); an addon without it
-// takes the change when YASB next loads it, which the Reload YASB button does. Closing the panel with changes not
-// applied asks whether to apply or discard them.
+// Prefs: a small panel of settings for the whole setup, such as the theme's flavor, accent and bar border. The setup
+// keeps them in one file, %LOCALAPPDATA%\YASB\settings\<setup id>.json, with a section for each addon. The entries
+// are the author's list in a settings copy, then those the theme, layout and widgets on the bars offer through their
+// prefsItems. Apply saves the file and has each addon on the bars read its section again, through its
+// reloadSettings(); an addon without it takes the change when YASB next loads it, which the Reload YASB button does.
+// Closing the panel with changes not applied asks whether to apply or discard them. AUTHORS.md has the details.
 Item {
     id: root
 
@@ -24,10 +25,13 @@ Item {
         // The panel's header, and the text shown when the pointer rests on the button
         property string title: qsTr("Settings")
         property string tooltip: title
-        // The entries, each { label, file, key, type, default } and more, as AUTHORS.md describes
+        // The author's entries, each { label, addon, key, type, default } and more, as AUTHORS.md describes
         property var items: []
-        // The folder of the settings files
-        property string settingsFolder: "%LOCALAPPDATA%\\YASB\\settings"
+        // Whether the entries the addons on the bars offer follow the author's
+        property bool gather: true
+        // The setup's settings file, named after the id in the config folder's manifest.json, or config.json
+        property string settingsFile: "%LOCALAPPDATA%\\YASB\\settings\\"
+            + Logic.setupId(FileStore.exists("manifest.json") ? FileStore.read("manifest.json") : "") + ".json"
         // Segoe Fluent's "more" dots, turned upright
         property string icon: "\ue712"
         property real iconRotation: 90
@@ -82,10 +86,16 @@ Item {
 
     readonly property string edge: bar.edge
     readonly property bool shown: true
-    readonly property var checkResult: Logic.checkEntries(settings.items)
+    // The entries the addons on the bars offer, as { addon, title, items }, gathered when the panel opens
+    property var offers: []
+    readonly property var gathered: Logic.gatherItems(settings.items, settings.gather ? offers : [])
+    readonly property var checkResult: Logic.checkEntries(gathered.items, gathered.names)
     readonly property var entries: checkResult.entries
-    // Each settings file as the panel last read it: { addon id: { ok, values, error } }
-    property var files: ({})
+    // The problems already in the log, so gathering again doesn't repeat them
+    property var logged: ({})
+    // The settings file as the panel last read it: { ok, values, error }
+    property var file: ({ ok: true, values: {}, error: "" })
+    readonly property string fileName: settings.settingsFile.split(/[\\/]/).pop()
     // Changes not applied yet: { entry id: value }
     property var pending: ({})
     readonly property int pendingCount: Object.keys(pending).length
@@ -95,51 +105,88 @@ Item {
     property bool asking: false
     // Whether apply() is announcing its save, which this widget hears too
     property bool applying: false
-    // Whether a saved file is read by no bar's theme or layout, so only a reload brings it in
+    // Whether a saved section belongs to no addon that read it again, so only a reload brings it in
     property bool reloadNeeded: false
     // A glyph turned a quarter takes its width along the bar's height
     readonly property bool sideways: Math.abs(settings.iconRotation % 180) === 90
 
     function logProblems() {
-        for (const problem of checkResult.problems)
-            console.warn(`Prefs: ${problem}`)
-    }
-
-    function settingsPath(file: string): string {
-        return settings.settingsFolder + "\\" + file + ".json"
-    }
-
-    // A settings file's text and whether it exists. An existing file that can't be read has no text
-    function readText(file: string): var {
-        const path = settingsPath(file)
-        const exists = FileStore.exists(path)
-        return { exists: exists, text: exists ? FileStore.read(path) : "" }
-    }
-
-    // Reads every file the entries name, and notes the broken ones in the footer
-    function readFiles() {
-        const result = {}
-        const broken = []
-        for (const entry of entries) {
-            if (entry.file in result)
-                continue
-            const read = readText(entry.file)
-            result[entry.file] = Logic.parseSettings(read.text, read.exists)
-            if (!result[entry.file].ok)
-                broken.push(qsTr("%1.json %2: fix or delete it").arg(entry.file).arg(result[entry.file].error))
+        const next = Object.assign({}, logged)
+        for (const problem of checkResult.problems) {
+            if (!(problem in next))
+                console.warn(`Prefs: ${problem}`)
+            next[problem] = true
         }
-        files = result
+        logged = next
+    }
+
+    // The theme, the layout and every item on this bar that keeps settings, which is any object with a settingsId
+    function addonsOnBar(): var {
+        const found = []
+        const add = object => {
+            if (object && typeof object.settingsId === "string" && object.settingsId !== ""
+                    && found.indexOf(object) < 0)
+                found.push(object)
+        }
+        const visit = item => {
+            add(item)
+            for (const child of item.children)
+                visit(child)
+        }
+        add(root.theme)
+        visit(root.bar)
+        return found
+    }
+
+    // What the addons on this bar offer for the panel
+    function offersOnBar(): var {
+        return addonsOnBar().filter(addon => Array.isArray(addon.prefsItems)).map(addon => ({
+            addon: addon.settingsId,
+            title: typeof addon.prefsTitle === "string" ? addon.prefsTitle : "",
+            items: addon.prefsItems,
+        }))
+    }
+
+    // The offers from every bar with a copy of the widget
+    function gatherOffers() {
+        offers = settings.gather ? PrefsBus.gather() : []
+    }
+
+    // The settings file's text and whether it exists. An existing file that can't be read has no text
+    function readText(): var {
+        const exists = FileStore.exists(settings.settingsFile)
+        return { exists: exists, text: exists ? FileStore.read(settings.settingsFile) : "" }
+    }
+
+    // Reads the settings file, and notes in the footer when it, or a section an entry needs, is broken
+    function readFile() {
+        const read = readText()
+        file = Logic.parseSettings(read.text, read.exists)
+        const broken = []
+        if (!file.ok) {
+            broken.push(qsTr("%1 %2: fix or delete it").arg(fileName).arg(file.error))
+        } else {
+            const checked = {}
+            for (const entry of entries) {
+                if (entry.addon in checked)
+                    continue
+                checked[entry.addon] = true
+                const section = Logic.sectionOf(file, entry.addon)
+                if (!section.ok)
+                    broken.push(qsTr("%1 %2: fix or delete it").arg(fileName).arg(section.error))
+            }
+        }
         message = broken.join("\n")
     }
 
     function editable(entry: var): bool {
-        return files[entry.file]?.ok ?? true
+        return Logic.sectionOf(file, entry.addon).ok
     }
 
     // The value in the file, or the default
     function savedValue(entry: var): var {
-        const file = files[entry.file]
-        return file?.ok ? Logic.valueFor(entry, file.values) : entry.default
+        const section = Logic.sectionOf(file, entry.addon)
+        return section.ok ? Logic.valueFor(entry, section.values) : entry.default
     }
 
     // The value the panel shows: a pending change, or the saved value
@@ -172,54 +219,47 @@ Item {
         asking = false
     }
 
-    // Saves the pending changes and has every bar read them. False when a file couldn't be saved; its changes stay
+    // Saves the pending changes and has every bar read them. False when the file couldn't be saved; the changes stay
     // pending
     function apply(): bool {
-        const byFile = Logic.changesByFile(entries, pending)
-        const saved = []
-        const problems = []
-        for (const file of Object.keys(byFile)) {
-            const read = readText(file)
-            const merged = Logic.mergeSettings(read.text, read.exists, byFile[file].changes, byFile[file].defaults)
-            if (!merged.ok)
-                problems.push(qsTr("%1.json %2: fix or delete it").arg(file).arg(merged.error))
-            else if (!FileStore.write(settingsPath(file), merged.text))
-                problems.push(qsTr("Couldn't save %1.json").arg(file))
-            else
-                saved.push(file)
-        }
-        const left = {}
-        for (const entry of entries) {
-            if (entry.id in pending && saved.indexOf(entry.file) < 0)
-                left[entry.id] = pending[entry.id]
-        }
-        readFiles()
-        pending = left
+        const bySection = Logic.changesBySection(entries, pending)
+        const sections = Object.keys(bySection)
+        if (sections.length === 0)
+            return true
+        const read = readText()
+        const merged = Logic.mergeSettings(read.text, read.exists, bySection)
+        let problem = ""
+        if (!merged.ok)
+            problem = qsTr("%1 %2: fix or delete it").arg(fileName).arg(merged.error)
+        else if (!FileStore.write(settings.settingsFile, merged.text))
+            problem = qsTr("Couldn't save %1").arg(fileName)
+        readFile()
         asking = false
-        if (problems.length > 0)
-            message = problems.join("\n")
-        if (saved.length > 0) {
-            let covered = []
-            applying = true
-            try {
-                covered = PrefsBus.announce(saved)
-            } finally {
-                applying = false
-            }
-            if (Logic.uncovered(saved, covered).length > 0)
-                reloadNeeded = true
+        if (problem !== "") {
+            message = problem
+            return false
         }
-        return problems.length === 0
+        pending = ({})
+        let covered = []
+        applying = true
+        try {
+            covered = PrefsBus.announce(sections)
+        } finally {
+            applying = false
+        }
+        if (Logic.uncovered(sections, covered).length > 0)
+            reloadNeeded = true
+        // An addon's entries can follow its settings, such as swatches in the flavor now in use
+        gatherOffers()
+        return true
     }
 
-    // This bar's theme and layout read the saved files again, when they read any of them
-    function reloadBar(saved: var) {
-        const targets = [root.theme, root.bar]
-        for (const target of targets) {
-            const reads = target.settingsFiles ?? []
-            if (typeof target.reloadSettings === "function" && saved.some(file => reads.indexOf(file) >= 0)) {
-                target.reloadSettings()
-                PrefsBus.cover(reads)
+    // The addons on this bar whose sections were saved read them again
+    function reloadBar(sections: var) {
+        for (const addon of addonsOnBar()) {
+            if (typeof addon.reloadSettings === "function" && sections.indexOf(addon.settingsId) >= 0) {
+                addon.reloadSettings()
+                PrefsBus.cover([addon.settingsId])
             }
         }
     }
@@ -260,7 +300,8 @@ Item {
             panel.close()
             return
         }
-        readFiles()
+        gatherOffers()
+        readFile()
         pending = ({})
         asking = false
         placePopup()
@@ -293,12 +334,17 @@ Item {
 
     Connections {
         target: PrefsBus
-        function onApplied(files: var) {
-            root.reloadBar(files)
+        function onApplied(sections: var) {
+            root.reloadBar(sections)
             // A panel open on another screen shows the saved values
-            // The copy that applied already read its files
-            if (panel.visible && !root.applying)
-                root.readFiles()
+            // The copy that applied already read the file
+            if (panel.visible && !root.applying) {
+                root.readFile()
+                root.gatherOffers()
+            }
+        }
+        function onGathering() {
+            PrefsBus.contribute(root.offersOnBar())
         }
     }
 

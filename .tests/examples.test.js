@@ -1,0 +1,95 @@
+// Compiles the examples in AUTHORS.md against YASB, and runs the theme and the widget against test folders, to check
+// that they read the setup's settings file the way AUTHORS.md says. Needs a YASB source checkout with its packages in
+// .venv: YASB_SOURCE, or yasb next to this repository. Without one, these tests are skipped.
+const test = require("node:test")
+const assert = require("node:assert/strict")
+const fs = require("node:fs")
+const os = require("node:os")
+const path = require("node:path")
+const { spawnSync } = require("node:child_process")
+
+const repo = path.join(__dirname, "..")
+const examples = path.join(__dirname, "examples")
+const yasbSource = process.env.YASB_SOURCE ?? path.join(repo, "..", "yasb")
+const python = path.join(yasbSource, ".venv", "Scripts", "python.exe")
+const skip = fs.existsSync(python) ? false : `no YASB checkout at ${yasbSource}`
+
+// Ocean's accents and corners, Weather's units
+const TEAL = "#2aa198"
+const BLUE = "#4a90d9"
+
+// Runs the examples with a config folder holding this manifest (none when null) and a settings folder holding the
+// setup's file with this text (none when null), named after setupId. Then replaces the file with rewrite, when given
+function probe({ manifest = null, setupId = "config", settings = null, rewrite = null }) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "prefs-examples-"))
+    const config = path.join(root, "config")
+    const local = path.join(root, "local")
+    const folder = path.join(local, "YASB", "settings")
+    fs.mkdirSync(config, { recursive: true })
+    fs.mkdirSync(folder, { recursive: true })
+    if (manifest !== null)
+        fs.writeFileSync(path.join(config, "manifest.json"), manifest)
+    const file = path.join(folder, `${setupId}.json`)
+    if (settings !== null)
+        fs.writeFileSync(file, settings)
+    try {
+        const result = spawnSync(python, [path.join(__dirname, "probe_examples.py"), yasbSource, examples, file,
+            JSON.stringify(rewrite)], {
+            encoding: "utf8", timeout: 120000,
+            env: { ...process.env, LOCALAPPDATA: local, YASB_CONFIG_HOME: config },
+        })
+        assert.equal(result.status, 0, result.stderr)
+        return JSON.parse(result.stdout.trim().split("\n").pop())
+    } finally {
+        fs.rmSync(root, { recursive: true, force: true })
+    }
+}
+
+test("the examples compile against YASB", { skip }, () => {
+    const checkPy = findCheckPy()
+    const result = spawnSync(python, [checkPy, repo, "--yasb", yasbSource], { encoding: "utf8", timeout: 120000 })
+    assert.equal(result.status, 0, `${result.stdout}${result.stderr}`)
+})
+
+test("an addon reads its section of the file named after the setup, and again on reloadSettings()", { skip }, () => {
+    const result = probe({
+        manifest: JSON.stringify({ id: "john.setup", type: "config" }),
+        setupId: "john.setup",
+        settings: JSON.stringify({ "john.ocean": { accent: "blue", radius: 4 }, "john.weather": { units: "imperial" } }),
+        rewrite: JSON.stringify({ "john.ocean": { radius: 12 } }),
+    })
+    assert.deepEqual(result.before, { accent: BLUE, radius: 4, units: "imperial" })
+    assert.deepEqual(result.after, { accent: TEAL, radius: 12, units: "metric" })
+})
+
+test("without a manifest the file is config.json", { skip }, () => {
+    const result = probe({ settings: JSON.stringify({ "john.ocean": { accent: "blue" } }) })
+    assert.equal(result.before.accent, BLUE)
+    const broken = probe({ manifest: "{ broken", settings: JSON.stringify({ "john.ocean": { accent: "blue" } }) })
+    assert.equal(broken.before.accent, BLUE)
+})
+
+test("no file, a broken file, a section that isn't an object or a wrong type leaves the defaults", { skip }, () => {
+    const defaults = { accent: TEAL, radius: 8, units: "metric" }
+    assert.deepEqual(probe({}).before, defaults)
+    assert.deepEqual(probe({ settings: "{ broken" }).before, defaults)
+    assert.deepEqual(probe({ settings: JSON.stringify({ "john.ocean": "blue", "john.weather": [1] }) }).before,
+        defaults)
+    assert.deepEqual(probe({ settings: JSON.stringify({ "john.ocean": { radius: "4" } }) }).before, defaults)
+    // Settings at the top of the file, outside any section, belong to no addon
+    assert.deepEqual(probe({ settings: JSON.stringify({ accent: "blue" }) }).before, defaults)
+})
+
+// The yasb skill's check.py: CHECK_PY, or the newest one in Claude Code's plugin cache
+function findCheckPy() {
+    if (process.env.CHECK_PY)
+        return process.env.CHECK_PY
+    const cache = path.join(os.homedir(), ".config", "claude", "plugins", "cache", "yasb-skills", "yasb")
+    const versions = fs.existsSync(cache) ? fs.readdirSync(cache).sort().reverse() : []
+    for (const version of versions) {
+        const file = path.join(cache, version, "skills", "yasb", "scripts", "check.py")
+        if (fs.existsSync(file))
+            return file
+    }
+    throw new Error(`check.py not found under ${cache}; set CHECK_PY`)
+}
