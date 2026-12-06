@@ -207,3 +207,45 @@ test("saved sections that no addon reloads", () => {
     assert.deepEqual(logic.uncovered(["a", "b"], ["b", "c"]), ["a"])
     assert.deepEqual(logic.uncovered(["a"], ["a"]), [])
 })
+
+test("groups: rows before the first heading form an untitled group", () => {
+    const groups = logic.groupEntries([entry(border), entry(corners), entry(seconds)])
+    assert.deepEqual(groups.map(g => g.title), ["", "Bar"])
+    assert.deepEqual(groups.map(g => g.entries.map(e => e.key)), [["barBorder"], ["radius", "seconds"]])
+})
+
+test("groups: no headings give one untitled group", () => {
+    const groups = logic.groupEntries([entry(border), entry(flavor)])
+    assert.deepEqual(groups.map(g => g.title), [""])
+    assert.equal(groups[0].entries.length, 2)
+})
+
+test("groups: each heading starts a group, even a repeated one", () => {
+    const a = entry({ ...border, section: "Theme" })
+    const b = entry({ ...flavor, section: "Bar" })
+    const c = entry({ ...corners, section: "Theme" })
+    const groups = logic.groupEntries([a, b, c])
+    assert.deepEqual(groups.map(g => g.title), ["Theme", "Bar", "Theme"])
+    assert.deepEqual(groups.map(g => g.entries.length), [1, 1, 1])
+})
+
+test("groups: an empty list gives no groups", () => {
+    assert.deepEqual(logic.groupEntries([]), [])
+})
+
+test("changed rows are counted by entry id in pending", () => {
+    const rows = [entry(border), entry(flavor), entry(corners)]
+    assert.equal(logic.changedCount(rows, {}), 0)
+    assert.equal(logic.changedCount(rows, { [rows[1].id]: "mocha" }), 1)
+    assert.equal(logic.changedCount(rows, { [rows[0].id]: "none", [rows[1].id]: "mocha", [rows[2].id]: 4 }), 3)
+    assert.equal(logic.changedCount(rows, { "someone.else/key": 1 }), 0)
+})
+
+test("open sections: only true and false values of a JSON object are kept", () => {
+    assert.deepEqual(logic.parseOpenSections(""), {})
+    assert.deepEqual(logic.parseOpenSections("{ not json"), {})
+    assert.deepEqual(logic.parseOpenSections("[true]"), {})
+    assert.deepEqual(logic.parseOpenSections("null"), {})
+    assert.deepEqual(logic.parseOpenSections('{ "Bar": true, "Theme": false }'), { Bar: true, Theme: false })
+    assert.deepEqual(logic.parseOpenSections('{ "Bar": "yes", "Clock": 1, "Theme": true }'), { Theme: true })
+})

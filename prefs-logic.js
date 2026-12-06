@@ -293,6 +293,44 @@ function uncovered(sections, covered) {
     return sections.filter(function (section) { return covered.indexOf(section) < 0 })
 }
 
+// The entries in groups for the panel: an entry with a section heading starts a group with that title, and the
+// entries after it belong to it. Entries before the first heading form a group with title "", shown without a header
+function groupEntries(entries) {
+    var groups = []
+    entries.forEach(function (entry) {
+        if (entry.section !== "" || groups.length === 0)
+            groups.push({ title: entry.section, entries: [] })
+        groups[groups.length - 1].entries.push(entry)
+    })
+    return groups
+}
+
+// How many of the entries hold a change that Apply will save
+function changedCount(entries, pending) {
+    return entries.filter(function (entry) {
+        return Object.prototype.hasOwnProperty.call(pending, entry.id)
+    }).length
+}
+
+// Which sections are open, from the state file's text: heading text to true or false. Anything else counts as closed
+function parseOpenSections(text) {
+    var parsed
+    try {
+        parsed = JSON.parse(text)
+    } catch (e) {
+        return {}
+    }
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed))
+        return {}
+    var result = {}
+    for (var title in parsed) {
+        if (parsed[title] === true || parsed[title] === false)
+            result[title] = parsed[title]
+    }
+    return result
+}
+
 if (typeof module !== "undefined")
     module.exports = { checkEntries, gatherItems, setupId, parseSettings, sectionOf, valueFor, choiceIndex, choiceLabel,
-        numberText, snapNumber, changesBySection, mergeSettings, uncovered }
+        numberText, snapNumber, changesBySection, mergeSettings, uncovered, groupEntries, changedCount,
+        parseOpenSections }
