@@ -14,8 +14,11 @@ settings in the panel, see the [guide for addon authors](AUTHORS.md).
 
 ## What Prefs does
 
-- **One panel for everything.** The settings of your theme, layout and widgets appear together, grouped under
-  headings. Each one is a dropdown, a row of buttons, a set of color swatches, a switch or a slider.
+- **One panel for everything.** The settings of your theme, layout and widgets appear together, in sections you
+  open and close by clicking their headings. The panel remembers which sections are open, even after a restart.
+  Each setting is a dropdown, a row of buttons, a set of color swatches, a switch or a slider.
+- **You see what you changed.** A setting you changed but haven't applied has its name in bold and in the accent
+  color, and each section's heading shows how many of its settings changed.
 - **Changes show at once.** When you click **Apply**, Prefs saves your changes and the bar updates without a
   restart.
 - **Nothing is lost by accident.** If you click outside the panel or press Escape with changes you haven't applied,
@@ -117,6 +120,9 @@ To change your settings in a text editor:
 
 An addon that follows the [guide for addon authors](AUTHORS.md) uses its default for a value it doesn't accept,
 such as a word it doesn't know.
+
+Which sections of the panel are open is kept apart from your settings, in
+`%LOCALAPPDATA%\YASB\avodahrwx.prefs.sections.json`. Delete it to close them all.
 
 ## Troubleshooting
 

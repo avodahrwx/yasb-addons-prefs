@@ -354,7 +354,7 @@ An entry has the following fields:
 | `key` | Yes | The key in that section. |
 | `type` | Yes | `choice`, `toggle` or `number`. |
 | `default` | Yes | The addon's own default for the key. The panel shows it when the section doesn't set the key, and **Reset to defaults** returns to it. |
-| `section` | No | A heading above this entry. An addon's first entry without one gets the addon's `prefsTitle`. |
+| `section` | No | A heading above this entry; it and the entries after it form a section that opens and closes. An addon's first entry without one gets the addon's `prefsTitle`. |
 | `hint` | No | One line of help under the entry. |
 | `choices` | For `choice` | The values to choose from. |
 | `min`, `max`, `step` | For `number` | The slider's range and step. |
