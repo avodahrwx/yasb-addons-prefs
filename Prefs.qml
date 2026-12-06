@@ -59,6 +59,9 @@ Item {
         property color popupDividerColor: theme.colors.divider
         property color criticalColor: theme.colors.critical
         property color popupHoverColor: theme.colors.hover
+        // A section header's resting fill, a faint band that sets it off from the rows; never the accent, which marks
+        // changes
+        property color popupSectionColor: Qt.alpha(theme.colors.text, 0.06)
         // A row's label while it holds a change that Apply will save
         property color popupChangedColor: theme.colors.accent
         // The count of a section's changed rows on its header
@@ -586,6 +589,7 @@ Item {
                                 id: group
 
                                 required property var modelData
+                                required property int index
                                 readonly property bool titled: modelData.title !== ""
 
                                 Layout.fillWidth: true
@@ -601,9 +605,12 @@ Item {
                                     visible: group.titled
                                     title: group.modelData.title
                                     contentSpacing: root.settings.rowSpacing
-                                    open: PrefsBus.openSections[group.modelData.title] === true
-                                    textColor: root.settings.popupSecondaryTextColor
+                                    // The first section opens until the user toggles it, when no rows sit above it
+                                    open: Logic.sectionOpen(PrefsBus.openSections, group.modelData.title,
+                                                            group.index === 0)
+                                    textColor: root.settings.popupTextColor
                                     hoverColor: root.settings.popupHoverColor
+                                    restColor: root.settings.popupSectionColor
                                     font: root.settings.popupStrongFont
                                     iconFont: root.settings.iconFont
                                     chevronClosed: root.settings.chevronClosed

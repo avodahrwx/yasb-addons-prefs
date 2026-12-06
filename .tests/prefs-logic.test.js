@@ -249,3 +249,11 @@ test("open sections: only true and false values of a JSON object are kept", () =
     assert.deepEqual(logic.parseOpenSections('{ "Bar": true, "Theme": false }'), { Bar: true, Theme: false })
     assert.deepEqual(logic.parseOpenSections('{ "Bar": "yes", "Clock": 1, "Theme": true }'), { Theme: true })
 })
+
+test("open sections: saved state wins; otherwise only the first section with nothing above it opens", () => {
+    assert.equal(logic.sectionOpen({}, "Bar", true), true)
+    assert.equal(logic.sectionOpen({}, "Bar", false), false)
+    assert.equal(logic.sectionOpen({ Bar: false }, "Bar", true), false)
+    assert.equal(logic.sectionOpen({ Bar: true }, "Bar", false), true)
+    assert.equal(logic.sectionOpen({ Theme: true }, "Bar", true), true)
+})

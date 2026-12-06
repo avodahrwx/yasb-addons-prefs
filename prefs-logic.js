@@ -330,7 +330,13 @@ function parseOpenSections(text) {
     return result
 }
 
+// Whether a section is open: as saved, or, for a heading the user never toggled, open only when it is the first
+// section and no rows sit above it
+function sectionOpen(saved, title, first) {
+    return Object.prototype.hasOwnProperty.call(saved, title) ? saved[title] === true : first
+}
+
 if (typeof module !== "undefined")
     module.exports = { checkEntries, gatherItems, setupId, parseSettings, sectionOf, valueFor, choiceIndex, choiceLabel,
         numberText, snapNumber, changesBySection, mergeSettings, uncovered, groupEntries, changedCount,
-        parseOpenSections }
+        parseOpenSections, sectionOpen }
