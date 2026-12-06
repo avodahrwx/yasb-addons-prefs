@@ -600,6 +600,7 @@ Item {
                                     Layout.fillWidth: true
                                     visible: group.titled
                                     title: group.modelData.title
+                                    contentSpacing: root.settings.rowSpacing
                                     open: PrefsBus.openSections[group.modelData.title] === true
                                     textColor: root.settings.popupSecondaryTextColor
                                     hoverColor: root.settings.popupHoverColor
@@ -756,7 +757,8 @@ Item {
                     text: row.entry.label
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
-                    color: row.changed ? root.settings.popupChangedColor : root.settings.popupTextColor
+                    color: row.changed ? root.settings.popupChangedColor
+                                       : root.settings.popupTextColor
                     font: row.changed ? root.settings.popupStrongFont : root.settings.popupFont
                 }
 
