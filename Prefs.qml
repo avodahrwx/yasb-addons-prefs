@@ -58,6 +58,15 @@ Item {
         property color popupSecondaryTextColor: theme.colors.textSecondary
         property color popupDividerColor: theme.colors.divider
         property color criticalColor: theme.colors.critical
+        property color popupHoverColor: theme.colors.hover
+        // A row's label while it holds a change that Apply will save
+        property color popupChangedColor: theme.colors.accent
+        // The count of a section's changed rows on its header
+        property color badgeColor: theme.colors.accent
+        property color badgeTextColor: theme.colors.textOnAccent
+        // The chevrons of closed and open sections, from Segoe Fluent Icons
+        property string chevronClosed: "\ue76c"
+        property string chevronOpen: "\ue70d"
         // A dropdown's list, like YASB's menus. The style would draw it light or dark by Windows' mode instead
         property color dropdownColor: theme.menu.background
         property color dropdownBorderColor: theme.menu.border
@@ -568,171 +577,45 @@ Item {
                             font: root.settings.popupFont
                         }
 
+                        // The untitled group's rows always show; each heading's rows are in a section that opens
+                        // and closes, remembered by PrefsBus
                         Repeater {
-                            model: root.entries
+                            model: Logic.groupEntries(root.entries)
 
                             ColumnLayout {
-                                id: row
+                                id: group
 
                                 required property var modelData
-                                required property int index
-                                readonly property var entry: modelData
-                                readonly property var value: root.shownValue(entry)
+                                readonly property bool titled: modelData.title !== ""
 
                                 Layout.fillWidth: true
-                                spacing: 4
-                                enabled: root.editable(entry)
-                                opacity: enabled ? 1 : 0.5
+                                spacing: root.settings.rowSpacing
 
-                                Text {
+                                Repeater {
+                                    model: group.titled ? [] : group.modelData.entries
+                                    delegate: entryRow
+                                }
+
+                                PrefsSection {
                                     Layout.fillWidth: true
-                                    Layout.topMargin: row.index > 0 ? root.settings.rowSpacing : 0
-                                    visible: row.entry.section !== ""
-                                    text: row.entry.section
-                                    textFormat: Text.PlainText
-                                    color: root.settings.popupSecondaryTextColor
+                                    visible: group.titled
+                                    title: group.modelData.title
+                                    open: PrefsBus.openSections[group.modelData.title] === true
+                                    textColor: root.settings.popupSecondaryTextColor
+                                    hoverColor: root.settings.popupHoverColor
                                     font: root.settings.popupStrongFont
-                                }
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 8
-
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: row.entry.label
-                                        textFormat: Text.PlainText
-                                        elide: Text.ElideRight
-                                        color: root.settings.popupTextColor
-                                        font: root.settings.popupFont
-                                    }
-
-                                    // The chosen swatch's name, or a number's value
-                                    Text {
-                                        visible: text !== ""
-                                        text: row.entry.style === "swatches" ? Logic.choiceLabel(row.entry, row.value)
-                                            : row.entry.type === "number" ? Logic.numberText(row.entry, row.value) : ""
-                                        textFormat: Text.PlainText
-                                        color: root.settings.popupSecondaryTextColor
-                                        font: root.settings.popupFont
-                                    }
-
-                                    Switch {
-                                        id: toggle
-
-                                        visible: row.entry.type === "toggle"
-                                        onToggled: root.setValue(row.entry, checked)
-
-                                        Binding on checked {
-                                            value: row.value === true
-                                        }
-                                    }
-                                }
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    visible: row.entry.style === "buttons"
-                                    spacing: 4
+                                    iconFont: root.settings.iconFont
+                                    chevronClosed: root.settings.chevronClosed
+                                    chevronOpen: root.settings.chevronOpen
+                                    badge: Logic.changedCount(group.modelData.entries, root.pending)
+                                    badgeColor: root.settings.badgeColor
+                                    badgeTextColor: root.settings.badgeTextColor
+                                    onToggled: PrefsBus.setSectionOpen(group.modelData.title, !open)
 
                                     Repeater {
-                                        model: row.entry.style === "buttons" ? row.entry.choices : []
-
-                                        Button {
-                                            required property var modelData
-
-                                            Layout.fillWidth: true
-                                            text: modelData.label
-                                            highlighted: modelData.value === row.value
-                                            onClicked: root.setValue(row.entry, modelData.value)
-                                        }
+                                        model: group.titled ? group.modelData.entries : []
+                                        delegate: entryRow
                                     }
-                                }
-
-                                ComboBox {
-                                    id: dropdown
-
-                                    Layout.fillWidth: true
-                                    visible: row.entry.style === "dropdown"
-                                    model: row.entry.style === "dropdown" ? row.entry.choices : []
-                                    textRole: "label"
-                                    popup.popupType: Popup.Window
-                                    // Its window is made once and reused, and Windows shows it again under the
-                                    // panel raised since; raising it before it shows keeps it in front
-                                    popup.onAboutToShow: popup.contentItem.Window.window?.raise()
-                                    // The theme's colors: the style picks a light or dark list by Windows' mode, which
-                                    // leaves Latte's dark text on a dark list when Windows is dark
-                                    popup.background: Rectangle {
-                                        color: root.settings.dropdownColor
-                                        border.width: 1
-                                        border.color: root.settings.dropdownBorderColor
-                                        radius: root.settings.dropdownRadius
-                                    }
-                                    onActivated: index => root.setValue(row.entry, row.entry.choices[index].value)
-
-                                    Binding on currentIndex {
-                                        value: Logic.choiceIndex(row.entry, row.value)
-                                    }
-                                }
-
-                                Flow {
-                                    Layout.fillWidth: true
-                                    visible: row.entry.style === "swatches"
-                                    spacing: 6
-
-                                    Repeater {
-                                        model: row.entry.style === "swatches" ? row.entry.choices : []
-
-                                        Rectangle {
-                                            id: swatch
-
-                                            required property var modelData
-                                            readonly property bool chosen: modelData.value === row.value
-
-                                            width: root.settings.swatchSize
-                                            height: width
-                                            radius: width / 2
-                                            color: modelData.color !== "" ? modelData.color
-                                                : root.settings.popupDividerColor
-                                            border.width: chosen ? 2 : 0
-                                            border.color: root.settings.popupTextColor
-                                            Accessible.role: Accessible.RadioButton
-                                            Accessible.name: modelData.label
-                                            Accessible.checked: chosen
-
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: root.setValue(row.entry, swatch.modelData.value)
-                                            }
-                                        }
-                                    }
-                                }
-
-                                Slider {
-                                    id: slider
-
-                                    Layout.fillWidth: true
-                                    visible: row.entry.type === "number"
-                                    from: row.entry.min
-                                    to: row.entry.max
-                                    stepSize: row.entry.step
-                                    snapMode: Slider.SnapAlways
-                                    onMoved: root.setValue(row.entry, Logic.snapNumber(row.entry, value))
-
-                                    Binding on value {
-                                        when: !slider.pressed
-                                        value: row.entry.type === "number" ? row.value : 0
-                                    }
-                                }
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    visible: row.entry.hint !== ""
-                                    wrapMode: Text.Wrap
-                                    text: row.entry.hint
-                                    textFormat: Text.PlainText
-                                    color: root.settings.popupSecondaryTextColor
-                                    font: root.settings.popupSmallFont
                                 }
                             }
                         }
@@ -841,6 +724,168 @@ Item {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // One settings row. Both the untitled group and the sections show their rows with it; a Component declared here
+    // sees root, which an inline component wouldn't
+    Component {
+        id: entryRow
+
+        ColumnLayout {
+            id: row
+
+            required property var modelData
+            readonly property var entry: modelData
+            readonly property var value: root.shownValue(entry)
+            // Holds a value that Apply will save
+            readonly property bool changed: Object.prototype.hasOwnProperty.call(root.pending, entry.id)
+
+            Layout.fillWidth: true
+            spacing: 4
+            enabled: root.editable(entry)
+            opacity: enabled ? 1 : 0.5
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Text {
+                    Layout.fillWidth: true
+                    text: row.entry.label
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    color: row.changed ? root.settings.popupChangedColor : root.settings.popupTextColor
+                    font: row.changed ? root.settings.popupStrongFont : root.settings.popupFont
+                }
+
+                // The chosen swatch's name, or a number's value
+                Text {
+                    visible: text !== ""
+                    text: row.entry.style === "swatches" ? Logic.choiceLabel(row.entry, row.value)
+                        : row.entry.type === "number" ? Logic.numberText(row.entry, row.value) : ""
+                    textFormat: Text.PlainText
+                    color: root.settings.popupSecondaryTextColor
+                    font: root.settings.popupFont
+                }
+
+                Switch {
+                    id: toggle
+
+                    visible: row.entry.type === "toggle"
+                    onToggled: root.setValue(row.entry, checked)
+
+                    Binding on checked {
+                        value: row.value === true
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                visible: row.entry.style === "buttons"
+                spacing: 4
+
+                Repeater {
+                    model: row.entry.style === "buttons" ? row.entry.choices : []
+
+                    Button {
+                        required property var modelData
+
+                        Layout.fillWidth: true
+                        text: modelData.label
+                        highlighted: modelData.value === row.value
+                        onClicked: root.setValue(row.entry, modelData.value)
+                    }
+                }
+            }
+
+            ComboBox {
+                id: dropdown
+
+                Layout.fillWidth: true
+                visible: row.entry.style === "dropdown"
+                model: row.entry.style === "dropdown" ? row.entry.choices : []
+                textRole: "label"
+                popup.popupType: Popup.Window
+                // Its window is made once and reused, and Windows shows it again under the
+                // panel raised since; raising it before it shows keeps it in front
+                popup.onAboutToShow: popup.contentItem.Window.window?.raise()
+                // The theme's colors: the style picks a light or dark list by Windows' mode, which
+                // leaves Latte's dark text on a dark list when Windows is dark
+                popup.background: Rectangle {
+                    color: root.settings.dropdownColor
+                    border.width: 1
+                    border.color: root.settings.dropdownBorderColor
+                    radius: root.settings.dropdownRadius
+                }
+                onActivated: index => root.setValue(row.entry, row.entry.choices[index].value)
+
+                Binding on currentIndex {
+                    value: Logic.choiceIndex(row.entry, row.value)
+                }
+            }
+
+            Flow {
+                Layout.fillWidth: true
+                visible: row.entry.style === "swatches"
+                spacing: 6
+
+                Repeater {
+                    model: row.entry.style === "swatches" ? row.entry.choices : []
+
+                    Rectangle {
+                        id: swatch
+
+                        required property var modelData
+                        readonly property bool chosen: modelData.value === row.value
+
+                        width: root.settings.swatchSize
+                        height: width
+                        radius: width / 2
+                        color: modelData.color !== "" ? modelData.color
+                            : root.settings.popupDividerColor
+                        border.width: chosen ? 2 : 0
+                        border.color: root.settings.popupTextColor
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: modelData.label
+                        Accessible.checked: chosen
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.setValue(row.entry, swatch.modelData.value)
+                        }
+                    }
+                }
+            }
+
+            Slider {
+                id: slider
+
+                Layout.fillWidth: true
+                visible: row.entry.type === "number"
+                from: row.entry.min
+                to: row.entry.max
+                stepSize: row.entry.step
+                snapMode: Slider.SnapAlways
+                onMoved: root.setValue(row.entry, Logic.snapNumber(row.entry, value))
+
+                Binding on value {
+                    when: !slider.pressed
+                    value: row.entry.type === "number" ? row.value : 0
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                visible: row.entry.hint !== ""
+                wrapMode: Text.Wrap
+                text: row.entry.hint
+                textFormat: Text.PlainText
+                color: root.settings.popupSecondaryTextColor
+                font: root.settings.popupSmallFont
             }
         }
     }
