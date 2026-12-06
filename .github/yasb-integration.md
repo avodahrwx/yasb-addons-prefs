@@ -1,26 +1,26 @@
 # Settings for YASB 3 addons: a proposal
 
-This document is for YASB's maintainers and for anyone who writes or ships YASB 3 addons. It describes how the ideas
-in Prefs could become part of YASB itself: one settings file per setup, a schema that describes each addon's
-settings, and a settings panel that YASB builds from those schemas. It covers the problems this would solve, a
-possible design, how existing widgets and addons would move to it, and the questions that remain open.
+This document is for YASB's maintainers and for anyone who writes or ships YASB 3 addons. It asks for one small
+addition to YASB, a way for QML to know when a file changes, and shows that settings can otherwise stay in addons'
+hands. It then sketches what YASB could add later, only if it wants a settings panel of its own.
 
-Prefs is the working prototype. Everything described as "Prefs does" below runs today; everything described as
-"YASB would" is a proposal.
+Prefs is the working prototype. Everything described as "Prefs does" below runs today, built on `FileStore` with
+nothing else from YASB; everything described as "YASB would" is a proposal.
 
 ## Summary
 
-YASB 3 keeps every widget option in QML. That makes widgets powerful to write, but it leaves users with one way to
-change an option: copy QML into their config folder and edit it. Updates then work against those copies.
+Addons can already keep their settings in a file of their own with `FileStore`. Prefs does this for a whole setup:
+one settings file outside the config folder, a section per addon, and a panel that edits it. The one thing an addon
+can't do from QML is find out that a file changed, so every settings scheme needs workarounds to apply a change.
 
-The proposal adds three pieces to YASB, each useful on its own:
+In order of size, each step useful without the next:
 
-1. **A settings store.** One JSON file per setup, outside the config folder, with a section for each addon. YASB
-   reads it, applies it, and watches it for changes.
-2. **A settings schema.** A JSON Schema file beside an addon's QML that names its settings, their types, defaults,
-   ranges and choices, with labels for people.
-3. **A settings panel.** A window or bar widget that YASB builds from the schemas of everything on the bars, like the
-   Prefs panel.
+1. **Watching files (the request).** A `FileWatcher` type, or a changed signal on `FileStore`, that tells QML when a
+   file changes on disk. This is the only part that needs YASB's core.
+2. **Conventions, not rules.** Where settings files go and how they're laid out stays up to each author. Prefs'
+   layout is described below as one convention that addons can follow if they want to share a panel.
+3. **Later, if wanted: a schema and a panel.** A way for addons to describe their settings so YASB, or a tool, can
+   build a settings panel. This is a real commitment for YASB, and only worth it if YASB wants a unified panel.
 
 ## How settings work in YASB 3 today
 
@@ -29,40 +29,71 @@ These are the ways a user changes a setting today:
 - **A built-in widget.** Its options live in a `component Settings` block in its QML. To change one, the user runs
   `yasbc addons install Clock`, which writes a copy of the Clock's options into the config folder, and edits that
   QML. When a YASB update ships a new version of the widget, YASB uses the built-in widget instead, shows an alert
-  that the copy is out of date, and the user runs `yasbc addons update Clock` to bring the copy up to date. A copy
-  made with `--full` can't be updated that way.
+  that the copy is out of date, and the user runs `yasbc addons update Clock` to bring the copy up to date.
 - **A theme.** The user writes a theme of their own that wraps the theme and sets its properties in QML.
 - **An addon from yasb-addons.** The same as a built-in widget, through a settings copy, or by editing the addon's
   own files. An addon update replaces the addon's folder, so files saved in it are lost.
 - **A whole config.** Installing a config addon replaces the whole config folder, after YASB saves the old one as a
   ZIP file. Settings the user made in QML inside it have to be carried over by hand.
-- **Data an addon keeps for itself.** `FileStore` reads and writes files, but has no way to tell a widget that a
-  file changed. Each addon that keeps settings in a file writes its own code to find, read, check and reload it.
+- **Data an addon keeps for itself.** `FileStore` reads and writes files anywhere, such as `%LOCALAPPDATA%\YASB`,
+  which updates never touch. It has no way to tell a widget that a file changed.
 
-YASB 2 had a description of every widget's options: `schema.json`, a JSON Schema built from YASB's pydantic models,
-which editors used to check `config.yaml`. YASB 3 still checks `config.yaml` with those models, but widget options
-moved into QML, and nothing describes them outside the widget's code any more.
+## Step 1: watching files
 
-## Problems this solves
+### What Prefs has to do without it
 
-| Today | With the proposal |
-| --- | --- |
-| Changing one option of a built-in widget means keeping a copy of QML, which goes out of date with YASB updates. | The option is one key in the settings file. Nothing is copied, so nothing goes out of date. |
-| A theme's options are set in a wrapper theme in the config folder, which a config update replaces. | The settings file sits outside the config folder, so updates of addons and configs keep it. |
-| Users learn a widget's options by reading QML comments. | The schema gives every option a label, a description, a range or a list of choices, which a panel, the Addons window or documentation can show. |
-| A wrong value fails quietly, or as a QML error. | YASB checks each value against the schema and logs the addon, key and reason, then uses the default. |
-| A hand edit to a settings file needs a reload, and FileStore can't announce one. | YASB watches the settings file and applies a changed section at once. |
-| Every addon that keeps settings writes the same reading and checking code. | Addons declare a schema and receive their values. |
-| Nothing outside a running bar knows what an addon can be configured with. | Tools read the schema: `check.py`, the yasb-addons review bot, editors, and a future configuration app. |
+Prefs saves the settings file, and then each addon has to read it again. Without a change signal, Prefs makes that
+happen by hand:
 
-## The settings store
+- After **Apply**, Prefs calls each addon's `reloadSettings()`, or sets its `userSettings`, on every bar, through a
+  singleton shared by its copies on each bar. Every addon that takes part has to implement one of the two.
+- An addon that reads the file but isn't on a bar, or doesn't take part, never hears about the change. Prefs can only
+  tell the user that some changes show after a reload, and offer a **Reload YASB** button.
+- A hand edit to the settings file does nothing until YASB restarts.
+- Two tools that edit the same file can't see each other's changes.
 
-The store is the part Prefs already proves out:
+### What YASB would add
+
+A type in `import Yasb` that watches one file:
+
+```qml
+FileWatcher {
+    path: "%LOCALAPPDATA%\\YASB\\settings\\john.mysetup.json"
+    onChanged: settings.reload()
+}
+```
+
+Or the same as a signal on `FileStore`, such as `FileStore.watch(path)` with `FileStore.fileChanged(path)`. Either
+shape works. What matters is the behaviour:
+
+- **Paths as `FileStore` takes them,** with `%NAME%` variables, `~` and paths relative to the config folder, so the
+  two types agree on what a path means.
+- **A file that doesn't exist yet,** such as a settings file before its first save. The signal fires when it's
+  created.
+- **Writes that replace the file.** Safe writers save to a temporary file and rename it over the old one. Watching the
+  folder and filtering by name keeps the watch alive through that.
+- **One signal per change.** Windows reports several events for one save, so they're merged over a short delay, such
+  as 100 ms.
+- **Windows' change events, no polling,** as YASB's config watcher already does.
+
+### What it unlocks
+
+With a watcher, each addon watches its own settings file and reloads itself. For Prefs, and any scheme like it:
+
+- `reloadSettings()`, the shared singleton's announcements and the **Reload YASB** prompt can all go. Prefs only
+  writes the file.
+- Hand edits, a script, or a second tool all apply at once.
+- An addon needs nothing from Prefs to take part, beyond reading its own file.
+
+## Step 2: conventions, not rules
+
+YASB doesn't need to decide where settings files go or what's in them. An addon author can use any file and format.
+Addons that want to share one panel need to agree, though, and Prefs uses this layout:
 
 - **One file per setup:** `%LOCALAPPDATA%\YASB\settings\SETUP_ID.json`, where `SETUP_ID` is the `id` in the config
-  folder's `manifest.json`, or `config` when there is none. Keeping it outside the config folder is what lets addon
-  and config updates replace their files freely.
-- **A section per addon,** named after the addon's id, holding only the values that differ from the defaults:
+  folder's `manifest.json`, or `config` when there is none. Outside the config folder, addon and config updates can
+  replace their files freely.
+- **A section per addon,** named after the addon's id, holding only values that differ from the defaults:
 
   ```json
   {
@@ -71,21 +102,24 @@ The store is the part Prefs already proves out:
   }
   ```
 
-  Sections keep addons apart, so two addons can use the same key names.
 - **Safe writes.** A write goes to a temporary file that replaces the settings file, and nothing writes over a file
   that isn't one JSON object.
 
-YASB would add what Prefs can't do from inside a widget:
+[Prefs' guide for addon authors](../AUTHORS.md) describes the rest of the convention: how an addon names its section,
+lists its entries for the panel and reads its values.
 
-- **Watching.** One file watcher on the settings file, driven by Windows' change events with no polling. When the
-  file changes, YASB applies the sections that changed.
-- **One reader.** YASB reads the file once and gives every addon its section, so no addon reads files for its
-  settings.
+If several schemes like this appear, a thin `SettingsFile` type could wrap `FileStore` and a watcher for them: find a
+file by name, read one section, and signal when it changes. That's a convenience, and nothing in step 1 depends on it.
 
-## The settings schema
+## Step 3, only if wanted: a schema and a panel
 
-An addon describes its settings in `settings.schema.json` beside its QML. The format is JSON Schema, so editors and
-validators already understand it, with a small `x-yasb` object for what only a settings panel needs:
+This step is for a settings panel built into YASB, covering built-in widgets and addons alike. It's the larger
+commitment: a format to maintain, checks in the tools and a panel to keep working. Steps 1 and 2 stand without it.
+
+### A schema per addon
+
+An addon would describe its settings in `settings.schema.json` beside its QML. JSON Schema is the natural format,
+since editors and validators already understand it, with a small `x-yasb` object for what only a panel needs:
 
 ```json
 {
@@ -102,123 +136,55 @@ validators already understand it, with a small `x-yasb` object for what only a s
     },
     "updateInterval": {
       "title": "Update every",
-      "description": "How often the forecast is fetched",
       "type": "integer",
       "minimum": 5,
       "maximum": 120,
       "multipleOf": 5,
       "default": 30,
-      "x-yasb": { "unit": "min", "group": "Data" }
+      "x-yasb": { "unit": "min" }
     }
   }
 }
 ```
 
-Each Prefs entry field has a place in the schema:
+Every field of a Prefs entry has a place in it: `label` is `title`, `hint` is `description`, a toggle is a boolean, a
+number's range is `minimum`, `maximum` and `multipleOf`, choices are an `enum`, and `section` is `x-yasb.group`.
 
-| Prefs entry | Schema |
-| --- | --- |
-| `key` | The property's name |
-| `label` | `title` |
-| `hint` | `description` |
-| `default` | `default` |
-| `type: "toggle"` | `"type": "boolean"` |
-| `type: "number"` with `min`, `max`, `step` | `"type": "number"` or `"integer"` with `minimum`, `maximum`, `multipleOf` |
-| `type: "choice"` with `choices` | `enum`, with labels in `x-yasb.labels` and colors in `x-yasb.colors` |
-| `unit` | `x-yasb.unit` |
-| `section` | `x-yasb.group` |
-| `prefsTitle` | The schema's `title` |
+A schema in a file can be read without running QML. `check.py` and the yasb-addons bot could check it, the Addons
+window could show an addon's settings before it's installed, and editors could check a hand-edited settings file.
+YASB 2 had this for every widget: its `schema.json`, built from the pydantic models that check `config.yaml`. Widget
+options moved into QML in YASB 3, and nothing describes them outside the widget's code any more.
 
-A schema in a file has advantages over entries declared in QML, as Prefs has them today:
+### Values reaching the addon
 
-- Tools read it without running QML: `check.py` and the yasb-addons bot could check it when an addon is submitted,
-  and the Addons window could show an addon's settings before it's installed.
-- Editors can check a hand-edited settings file against it.
-- YASB's built-in widgets can describe their existing `Settings` options without changing their code.
+YASB would apply a section by name: each key sets the property of the same name on a widget's `settings` object, or
+on a theme's or layout's root. Built-in widgets already keep their options in `component Settings`, so each would
+become configurable from the file once it has a schema, with no change to its QML. Prefs measured the timing on a real
+bar: values handed over right after the bar is built show from the first frame.
 
-One thing Prefs does needs a decision: entries that change with other settings, such as accent swatches colored from
-the theme's palette in use. A static file can't express that. See [Open questions](#open-questions).
+### The panel
 
-## How values reach an addon
-
-YASB would apply each section to the addon's settings, by name:
-
-- **A widget with a `component Settings` block:** each key in its section sets the property of the same name on the
-  widget's `settings` object. The property's QML type and the schema both check the value. Every built-in widget
-  already keeps its options this way, so each one becomes configurable from the settings file once it has a schema,
-  with no change to its QML.
-- **A theme or layout:** each key sets the property of the same name on its root.
-- **Anything else:** a small type in `import Yasb` gives direct access, for an addon whose settings don't map to
-  properties:
-
-  ```qml
-  AddonSettings {
-      id: stored
-
-      addon: "john.weather"
-      // stored.values holds the section; onValuesChanged runs when it changes
-  }
-  ```
-
-YASB applies the values before a bar first appears, and again whenever the file changes. Prefs measured the timing
-this needs on a real bar: it hands its values over right after the bar is built, and no frame of the bar showed the
-defaults.
-
-## The settings panel
-
-With schemas and a store, YASB can build a settings panel for a setup on its own: the settings of the theme, the
-layout and every widget on the bars, grouped by addon, with **Apply** and **Reset to defaults**. Prefs shows what
-that panel can look like, and what it has to handle:
-
-- The setup's author picks which settings come first, and in what order. Prefs does this with a list in a settings
-  copy; YASB could read the same list from the config's `manifest.json` or `config.yaml`.
-- Closing the panel with changes not applied asks whether to apply or discard them.
-- A settings file that can't be read is never written over, and the panel says so.
-
-The panel could open from YASB's tray menu, from the Addons window, or as a button on the bar. A bar widget like Prefs
-would keep working on top of the same store and schemas, as one more way to open it.
-
-## Compatibility and migration
-
-The proposal adds to YASB without breaking what exists:
-
-- **Built-in widgets** keep their `Settings` blocks. Adding a schema is enough. Settings copies made with
-  `yasbc addons install` keep working; see the precedence question in [Open questions](#open-questions).
-- **Addons without a schema** behave as they do today.
-- **Addons written for Prefs** move over in small steps: their `settingsId` is their addon id, their `prefsItems`
-  become a schema file, and their `userSettings` become properties that YASB sets. Prefs can check for YASB's store
-  and, where it exists, leave reading and applying to YASB and only show the panel.
-- **The settings file format** is the one Prefs writes today, so users' saved settings carry over.
-
-A possible order of work, each step useful on its own:
-
-1. The store: the file, the sections, the watcher and `AddonSettings`.
-2. The schema format, with checks in `check.py` and the yasb-addons bot.
-3. Applying sections to `settings` objects and theme and layout properties, and schemas for the built-in widgets.
-4. The panel.
+With schemas, YASB could build a panel for a setup: the theme, the layout and every widget on the bars, grouped by
+addon, with **Apply** and **Reset to defaults**, opened from the tray menu or the Addons window. Prefs shows what such
+a panel has to handle: the setup's author choosing which settings come first, asking to apply or discard on close,
+and never writing over a file it couldn't read.
 
 ## Open questions
 
-- **Precedence.** When a settings copy sets an option in QML and the settings file sets it too, which wins? In the
-  Prefs examples, a theme that wraps another and sets a property in QML wins, since that replaces the property's
-  binding to the settings.
-- **Entries that change with other settings.** Should the schema allow a value to come from the theme, such as
-  `"x-yasb": { "colors": "theme.palette" }`, or should an addon be able to adjust its schema from QML at run time?
-- **Translations.** QML labels use `qsTr`. A JSON schema needs another way to carry translated titles, such as a
-  `titles` map by language, or translation files beside the schema.
+- **Precedence.** When a settings copy sets an option in QML and a settings file sets it too, which wins? In Prefs
+  today, a theme that wraps another and sets a property in QML wins, since that replaces the property's binding.
 - **Per-bar or per-instance settings.** One section per addon gives the same settings on every bar. Some setups want
   a widget configured differently on two bars, or two copies of a widget with different options.
-- **Setups without a manifest.** A config folder without `manifest.json` uses `config.json`. Should YASB write a
-  manifest with an id, so two hand-made configs don't share one file?
-- **Secrets.** Tokens and passwords should stay in `.env` and the `Environment` type. The schema could mark a
-  setting as secret, so a panel never shows or stores it.
+- **Values that depend on other settings,** such as accent swatches coloured from the palette in use. A static schema
+  can't express them; QML can.
+- **Translations.** QML labels use `qsTr`. A JSON schema would need another way to carry translated titles.
+- **Secrets.** Tokens and passwords belong in `.env` and the `Environment` type, never in a settings file a panel
+  shows.
 
 ## Prior work
 
-- **YASB 2's `schema.json`,** built from the pydantic models that check `config.yaml`, described every widget's
-  options while they lived in `config.yaml`. This proposal brings that description back for QML widgets.
-- **[yasb-gui](https://github.com/amnweb/yasb-gui),** a WinUI 3 app for editing `config.yaml` without YAML, now
-  archived. Schemas would give a tool like it the information it needs for YASB 3 widgets.
 - **[Prefs](https://github.com/avodahrwx/yasb-addons-prefs),** the prototype: the settings file, the sections, the
-  panel and the hand-over of values to addons, running on YASB 3 today. Its [guide for addon authors](../AUTHORS.md)
-  describes the contract addons follow now.
+  panel and the hand-over of values to addons, running on YASB 3 today with `FileStore` alone.
+- **YASB 2's `schema.json`,** which described every widget's options while they lived in `config.yaml`.
+- **[yasb-gui](https://github.com/amnweb/yasb-gui),** a WinUI 3 app for editing `config.yaml` without YAML, now
+  archived.
