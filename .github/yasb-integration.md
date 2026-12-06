@@ -31,8 +31,9 @@ These are the ways a user changes a setting today:
   QML. When a YASB update ships a new version of the widget, YASB uses the built-in widget instead, shows an alert
   that the copy is out of date, and the user runs `yasbc addons update Clock` to bring the copy up to date.
 - **A theme.** The user writes a theme of their own that wraps the theme and sets its properties in QML.
-- **An addon from yasb-addons.** The same as a built-in widget, through a settings copy, or by editing the addon's
-  own files. An addon update replaces the addon's folder, so files saved in it are lost.
+- **An addon from yasb-addons.** `yasbc addons install` writes settings copies only for YASB's own widgets, so the
+  user either edits the addon's own files or writes a widget of their own that wraps it and sets its options. An
+  addon update replaces the addon's folder, so edits made in it are lost; a wrapper in its own folder is kept.
 - **A whole config.** Installing a config addon replaces the whole config folder, after YASB saves the old one as a
   ZIP file. Settings the user made in QML inside it have to be carried over by hand.
 - **Data an addon keeps for itself.** `FileStore` reads and writes files anywhere, such as `%LOCALAPPDATA%\YASB`,
