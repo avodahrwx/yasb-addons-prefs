@@ -21,14 +21,14 @@ const skip = fs.existsSync(python) ? false : `no YASB checkout at ${yasbSource}`
 const TEAL = "#2aa198"
 const BLUE = "#4a90d9"
 
-// Runs the examples with a config folder holding this manifest (none when null) and a settings folder holding the
+// Runs the examples with a config folder holding this manifest (none when null) and Prefs' data folder holding the
 // config's file with this text (none when null), named after configId. Then replaces the file with rewrite, when given.
 // Weather gets weather as its userSettings
 function probe({ manifest = null, configId = "config", settings = null, rewrite = null, weather = {} }) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "prefs-examples-"))
     const config = path.join(root, "config")
     const local = path.join(root, "local")
-    const folder = path.join(local, "YASB", "settings")
+    const folder = path.join(local, "YASB", "data", "avodahrwx.prefs")
     fs.mkdirSync(config, { recursive: true })
     fs.mkdirSync(folder, { recursive: true })
     if (manifest !== null)

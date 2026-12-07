@@ -22,8 +22,8 @@ This guide uses these terms:
   addon has one. A config folder without a manifest has the config id `config`.
 
 **Settings file**
-: The one file that holds the settings of a whole config: `%LOCALAPPDATA%\YASB\settings\CONFIG_ID.json`, where
-  `CONFIG_ID` is the config id.
+: The one file that holds the settings of a whole config: `CONFIG_ID.json` in Prefs' data folder,
+  `%LOCALAPPDATA%\YASB\data\avodahrwx.prefs`, where `CONFIG_ID` is the config id.
 
 **Section**
 : The part of the settings file that belongs to one addon, named after the addon's id, such as `john.weather`.
@@ -213,8 +213,9 @@ Theme {
         { label: qsTr("Corners"), key: "radius", type: "number", min: 0, max: 16, step: 2, unit: "px", default: 8 },
     ]
 
-    // This theme's section of %LOCALAPPDATA%\YASB\settings\<config id>.json. The config id is the id in the config
-    // folder's manifest.json, or "config" without one. No file, no section or a broken file is no settings
+    // This theme's section of the config's settings file, <config id>.json in Prefs' data folder. The config id is
+    // the id in the config folder's manifest.json, or "config" without one. No file, no section or a broken file is no
+    // settings
     function readSettings(): var {
         let configId = "config"
         if (FileStore.exists("manifest.json")) {
@@ -226,7 +227,7 @@ Theme {
                 // A broken manifest leaves the config id as "config"
             }
         }
-        const file = "%LOCALAPPDATA%\\YASB\\settings\\" + configId + ".json"
+        const file = "%LOCALAPPDATA%\\YASB\\data\\avodahrwx.prefs\\" + configId + ".json"
         if (!FileStore.exists(file))
             return {}
         try {

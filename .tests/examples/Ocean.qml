@@ -26,8 +26,9 @@ Theme {
         { label: qsTr("Corners"), key: "radius", type: "number", min: 0, max: 16, step: 2, unit: "px", default: 8 },
     ]
 
-    // This theme's section of %LOCALAPPDATA%\YASB\settings\<config id>.json. The config id is the id in the config
-    // folder's manifest.json, or "config" without one. No file, no section or a broken file is no settings
+    // This theme's section of the config's settings file, <config id>.json in Prefs' data folder. The config id is
+    // the id in the config folder's manifest.json, or "config" without one. No file, no section or a broken file is no
+    // settings
     function readSettings(): var {
         let configId = "config"
         if (FileStore.exists("manifest.json")) {
@@ -39,7 +40,7 @@ Theme {
                 // A broken manifest leaves the config id as "config"
             }
         }
-        const file = "%LOCALAPPDATA%\\YASB\\settings\\" + configId + ".json"
+        const file = "%LOCALAPPDATA%\\YASB\\data\\avodahrwx.prefs\\" + configId + ".json"
         if (!FileStore.exists(file))
             return {}
         try {

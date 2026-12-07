@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Yasb
+import Yasb.Common
 import "prefs-logic.js" as Logic
 
 // One object for every bar, through which the copies of the Prefs widget on each bar work together. After one saves
@@ -16,7 +17,10 @@ QtObject {
     // Which panel sections are open, by heading text. Always reassigned, never changed in place, so bindings that
     // read it run again
     property var openSections: ({})
-    readonly property string sectionsFile: "%LOCALAPPDATA%\\YASB\\avodahrwx.prefs.sections.json"
+    readonly property DataFolder dataFolder: DataFolder {}
+    readonly property string sectionsFile: dataFolder.file("sections.json")
+    // Where the open sections were kept before YASB gave addons data folders, read when there's no file yet
+    readonly property string oldSectionsFile: "%LOCALAPPDATA%\\YASB\\avodahrwx.prefs.sections.json"
 
     signal applied(var sections)
     signal gathering()
@@ -53,5 +57,6 @@ QtObject {
     }
 
     Component.onCompleted: openSections = Logic.parseOpenSections(
-        FileStore.exists(sectionsFile) ? FileStore.read(sectionsFile) : "")
+        FileStore.exists(sectionsFile) ? FileStore.read(sectionsFile)
+            : FileStore.exists(oldSectionsFile) ? FileStore.read(oldSectionsFile) : "")
 }

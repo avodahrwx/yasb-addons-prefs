@@ -36,8 +36,9 @@ These are the ways a user changes a setting today:
   addon update replaces the addon's folder, so edits made in it are lost; a wrapper in its own folder is kept.
 - **A whole config.** Installing a config addon replaces the whole config folder, after YASB saves the old one as a
   ZIP file. Settings the user made in QML inside it have to be carried over by hand.
-- **Data an addon keeps for itself.** `FileStore` reads and writes files anywhere, such as `%LOCALAPPDATA%\YASB`,
-  which updates never touch. It has no way to tell a widget that a file changed.
+- **Data an addon keeps for itself.** `FileStore` reads and writes files anywhere. A `DataFolder` gives each addon a
+  folder of its own in `%LOCALAPPDATA%\YASB\data`, which updates never touch. Neither has a way to tell a widget
+  that a file changed.
 
 ## Step 1: watching files
 
@@ -59,7 +60,7 @@ A type in `import Yasb` that watches one file:
 
 ```qml
 FileWatcher {
-    path: "%LOCALAPPDATA%\\YASB\\settings\\john.myconfig.json"
+    path: "%LOCALAPPDATA%\\YASB\\data\\avodahrwx.prefs\\john.myconfig.json"
     onChanged: settings.reload()
 }
 ```
@@ -91,7 +92,7 @@ With a watcher, each addon watches its own settings file and reloads itself. For
 YASB doesn't need to decide where settings files go or what's in them. An addon author can use any file and format.
 Addons that want to share one panel need to agree, though, and Prefs uses this layout:
 
-- **One file per config:** `%LOCALAPPDATA%\YASB\settings\CONFIG_ID.json`, where `CONFIG_ID` is the `id` in the config
+- **One file per config:** `CONFIG_ID.json` in Prefs' data folder, `%LOCALAPPDATA%\YASB\data\avodahrwx.prefs`, where `CONFIG_ID` is the `id` in the config
   folder's `manifest.json`, or `config` when there is none. Outside the config folder, addon and config updates can
   replace their files freely.
 - **A section per addon,** named after the addon's id, holding only values that differ from the defaults:

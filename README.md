@@ -90,7 +90,7 @@ Confirm that it works:
 Prefs keeps the settings of your whole config in one file:
 
 ```
-%LOCALAPPDATA%\YASB\settings\CONFIG_ID.json
+%LOCALAPPDATA%\YASB\data\avodahrwx.prefs\CONFIG_ID.json
 ```
 
 `CONFIG_ID` is the `id` in the `manifest.json` file of your config folder. A config you installed as an addon has
@@ -109,11 +109,14 @@ The file holds a section for each addon, named after the addon's id, with only t
 When a setting goes back to its default, Prefs removes it from the file. Prefs creates the folder and the file the
 first time you apply a change.
 
+Earlier versions of Prefs kept the file in `%LOCALAPPDATA%\YASB\settings`. The first time this version runs,
+it copies your file from there to the data folder and leaves the old one where it was.
+
 ### Edit the file by hand
 
 To change your settings in a text editor:
 
-1. Open `%LOCALAPPDATA%\YASB\settings\CONFIG_ID.json`.
+1. Open `%LOCALAPPDATA%\YASB\data\avodahrwx.prefs\CONFIG_ID.json`.
 2. Change the values in an addon's section. Keep the file one JSON object.
 3. Save the file and close it in the editor.
 4. Run `yasbc reload`.
@@ -122,7 +125,7 @@ An addon that follows the [guide for addon authors](AUTHORS.md) uses its default
 such as a word it doesn't know.
 
 Which sections of the panel are open is kept apart from your settings, in
-`%LOCALAPPDATA%\YASB\avodahrwx.prefs.sections.json`. Delete it to close them all.
+`sections.json` in the same folder. Delete it to close them all.
 
 ## Troubleshooting
 
