@@ -165,10 +165,11 @@ runs `yasbc reload` only when you click **Reload YASB**. It sends nothing over t
 ### My Custom Themes & Addons
 
 - [Catelier](https://github.com/avodahrwx/catelier): a Catppuccin bar for YASB 3, with its Purrlescence theme, Taboret
-  layout and widgets for komorebi and GlazeWM. It comes with Prefs, Displays and Drives.
+  layout and widgets for komorebi and GlazeWM. It comes with Prefs, Displays, Drives and Tasks.
 - [Displays](https://github.com/avodahrwx/yasb-addons-displays): switch between Extended, Mirrored and one monitor
   alone, and set each monitor's brightness and contrast.
 - [Drives](https://github.com/avodahrwx/yasb-addons-drives): how full your drives are and how healthy each disk is.
+- [Tasks](https://github.com/avodahrwx/yasb-addons-tasks): your TickTick or Todoist tasks on the bar.
 
 ## License
 
