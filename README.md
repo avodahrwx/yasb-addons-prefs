@@ -1,7 +1,7 @@
 # Prefs
 
 Prefs is a widget for the [YASB](https://github.com/amnweb/yasb) 3 status bar on Windows. It adds a button to your bar
-that opens one short panel for the settings of your whole setup: your theme's colors, your bar's border, your
+that opens one short panel for the settings of your whole config: your theme's colors, your bar's border, your
 widgets' options. You change them in one place, without editing files or knowing which addon a setting belongs to.
 
 ![The Prefs panel with a theme's settings: a flavor dropdown, color swatches for the accent, buttons for translucency, a slider for corner size, and buttons for density and border, above Reset to defaults and Apply](.github/media/prefs.png)
@@ -53,7 +53,7 @@ You need:
 
    Addon.Prefs {
        settings {
-           title: qsTr("My setup")
+           title: qsTr("My config")
        }
    }
    ```
@@ -87,14 +87,14 @@ Confirm that it works:
 
 ## Where your settings are stored
 
-Prefs keeps the settings of your whole setup in one file:
+Prefs keeps the settings of your whole config in one file:
 
 ```
-%LOCALAPPDATA%\YASB\settings\SETUP_ID.json
+%LOCALAPPDATA%\YASB\settings\CONFIG_ID.json
 ```
 
-`SETUP_ID` is the `id` in the `manifest.json` file of your config folder. A config you installed as an addon has
-one, such as `john.mysetup`. If your config folder has no `manifest.json`, `SETUP_ID` is `config`, so the file is
+`CONFIG_ID` is the `id` in the `manifest.json` file of your config folder. A config you installed as an addon has
+one, such as `john.myconfig`. If your config folder has no `manifest.json`, `CONFIG_ID` is `config`, so the file is
 `config.json`.
 
 The file holds a section for each addon, named after the addon's id, with only the settings you changed:
@@ -113,7 +113,7 @@ first time you apply a change.
 
 To change your settings in a text editor:
 
-1. Open `%LOCALAPPDATA%\YASB\settings\SETUP_ID.json`.
+1. Open `%LOCALAPPDATA%\YASB\settings\CONFIG_ID.json`.
 2. Change the values in an addon's section. Keep the file one JSON object.
 3. Save the file and close it in the editor.
 4. Run `yasbc reload`.
@@ -147,7 +147,7 @@ Make sure `MyPrefs` is in that bar's widgets in `config.yaml`, then run `yasbc r
 
 ## Privacy
 
-Prefs reads the `manifest.json` file in your config folder, and reads and writes only your setup's settings file. It
+Prefs reads the `manifest.json` file in your config folder, and reads and writes only your config's settings file. It
 runs `yasbc reload` only when you click **Reload YASB**. It sends nothing over the network.
 
 ## What's next

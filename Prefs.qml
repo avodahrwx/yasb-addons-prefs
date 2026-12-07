@@ -9,8 +9,8 @@ import Yasb.Common
 import Yasb.Themes
 import "prefs-logic.js" as Logic
 
-// Prefs: a small panel of settings for the whole setup, such as the theme's flavor, accent and bar border. The setup
-// keeps them in one file, %LOCALAPPDATA%\YASB\settings\<setup id>.json, with a section for each addon. The entries
+// Prefs: a small panel of settings for the whole config, such as the theme's flavor, accent and bar border. The config
+// keeps them in one file, %LOCALAPPDATA%\YASB\settings\<config id>.json, with a section for each addon. The entries
 // are the author's list in a settings copy, then those the theme, layout and widgets on the bars offer through their
 // prefsItems. Prefs hands each addon on its bar its section, in the addon's userSettings, when the bar starts and
 // after each Apply; an addon that reads the file itself gets its reloadSettings() called instead. An addon with
@@ -30,9 +30,9 @@ Item {
         property var items: []
         // Whether the entries the addons on the bars offer follow the author's
         property bool gather: true
-        // The setup's settings file, named after the id in the config folder's manifest.json, or config.json
+        // The config's settings file, named after the id in the config folder's manifest.json, or config.json
         property string settingsFile: "%LOCALAPPDATA%\\YASB\\settings\\"
-            + Logic.setupId(FileStore.exists("manifest.json") ? FileStore.read("manifest.json") : "") + ".json"
+            + Logic.configId(FileStore.exists("manifest.json") ? FileStore.read("manifest.json") : "") + ".json"
         // Segoe Fluent's "more" dots, turned upright
         property string icon: "\ue712"
         property real iconRotation: 90

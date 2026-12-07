@@ -9,7 +9,7 @@ nothing else from YASB; everything described as "YASB would" is a proposal.
 
 ## Summary
 
-Addons can already keep their settings in a file of their own with `FileStore`. Prefs does this for a whole setup:
+Addons can already keep their settings in a file of their own with `FileStore`. Prefs does this for a whole config:
 one settings file outside the config folder, a section per addon, and a panel that edits it. The one thing an addon
 can't do from QML is find out that a file changed, so every settings scheme needs workarounds to apply a change.
 
@@ -59,7 +59,7 @@ A type in `import Yasb` that watches one file:
 
 ```qml
 FileWatcher {
-    path: "%LOCALAPPDATA%\\YASB\\settings\\john.mysetup.json"
+    path: "%LOCALAPPDATA%\\YASB\\settings\\john.myconfig.json"
     onChanged: settings.reload()
 }
 ```
@@ -91,7 +91,7 @@ With a watcher, each addon watches its own settings file and reloads itself. For
 YASB doesn't need to decide where settings files go or what's in them. An addon author can use any file and format.
 Addons that want to share one panel need to agree, though, and Prefs uses this layout:
 
-- **One file per setup:** `%LOCALAPPDATA%\YASB\settings\SETUP_ID.json`, where `SETUP_ID` is the `id` in the config
+- **One file per config:** `%LOCALAPPDATA%\YASB\settings\CONFIG_ID.json`, where `CONFIG_ID` is the `id` in the config
   folder's `manifest.json`, or `config` when there is none. Outside the config folder, addon and config updates can
   replace their files freely.
 - **A section per addon,** named after the addon's id, holding only values that differ from the defaults:
@@ -165,16 +165,16 @@ bar: values handed over right after the bar is built show from the first frame.
 
 ### The panel
 
-With schemas, YASB could build a panel for a setup: the theme, the layout and every widget on the bars, grouped by
+With schemas, YASB could build a panel for a config: the theme, the layout and every widget on the bars, grouped by
 addon, with **Apply** and **Reset to defaults**, opened from the tray menu or the Addons window. Prefs shows what such
-a panel has to handle: the setup's author choosing which settings come first, asking to apply or discard on close,
+a panel has to handle: the config's author choosing which settings come first, asking to apply or discard on close,
 and never writing over a file it couldn't read.
 
 ## Open questions
 
 - **Precedence.** When a settings copy sets an option in QML and a settings file sets it too, which wins? In Prefs
   today, a theme that wraps another and sets a property in QML wins, since that replaces the property's binding.
-- **Per-bar or per-instance settings.** One section per addon gives the same settings on every bar. Some setups want
+- **Per-bar or per-instance settings.** One section per addon gives the same settings on every bar. Some configs want
   a widget configured differently on two bars, or two copies of a widget with different options.
 - **Values that depend on other settings,** such as accent swatches coloured from the palette in use. A static schema
   can't express them; QML can.

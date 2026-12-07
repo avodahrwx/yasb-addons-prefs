@@ -1,11 +1,11 @@
-// The rules behind the Prefs widget: gathering and checking the entries, reading the setup's settings file and merging
+// The rules behind the Prefs widget: gathering and checking the entries, reading the config's settings file and merging
 // changes into its sections. Plain JavaScript: QML imports it with `import "prefs-logic.js" as Logic`, and Node loads
 // it for the tests.
 
 var TYPES = ["choice", "toggle", "number"]
 // A choice with up to this many options is a row of buttons; more make a dropdown
 var MAX_BUTTONS = 4
-// An addon id names a section, and a setup id names a file, so they may hold only these characters
+// An addon id names a section, and a config id names a file, so they may hold only these characters
 var ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 
 function isObject(value) {
@@ -161,8 +161,8 @@ function gatherItems(items, offers) {
     return { items: result, names: names }
 }
 
-// The setup's id, from the text of the config folder's manifest.json, or "config" when it has no usable id
-function setupId(manifestText) {
+// The config's id, from the text of the config folder's manifest.json, or "config" when it has no usable id
+function configId(manifestText) {
     try {
         var manifest = JSON.parse(manifestText)
         if (isObject(manifest) && typeof manifest.id === "string" && ID.test(manifest.id))
@@ -337,6 +337,6 @@ function sectionOpen(saved, title, first) {
 }
 
 if (typeof module !== "undefined")
-    module.exports = { checkEntries, gatherItems, setupId, parseSettings, sectionOf, valueFor, choiceIndex, choiceLabel,
-        numberText, snapNumber, changesBySection, mergeSettings, uncovered, groupEntries, changedCount,
+    module.exports = { checkEntries, gatherItems, configId, parseSettings, sectionOf, valueFor, choiceIndex,
+        choiceLabel, numberText, snapNumber, changesBySection, mergeSettings, uncovered, groupEntries, changedCount,
         parseOpenSections, sectionOpen }

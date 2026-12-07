@@ -2,7 +2,7 @@
 
 python probe_examples.py <YASB source checkout> <examples folder> <settings file> '<JSON text or null>' '<JSON>'
 
-Set LOCALAPPDATA and YASB_CONFIG_HOME to test folders first: Ocean finds the setup's settings file through them.
+Set LOCALAPPDATA and YASB_CONFIG_HOME to test folders first: Ocean finds the config's settings file through them.
 Weather reads no file: it's given the last argument as its userSettings, as Prefs gives it its section. The output,
 as JSON, holds Ocean's accent and corners and Weather's units, as loaded ("before"), and again after the settings
 file is replaced with the given text and Ocean's reloadSettings() runs ("after"); with null, the file is left as it

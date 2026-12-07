@@ -13,16 +13,17 @@ It assumes you can write a YASB widget or theme. It doesn't cover installing or 
 
 This guide uses these terms:
 
-**Setup**
-: A YASB config folder: its `config.yaml`, and the themes, layouts and widgets its bars use.
+**Config**
+: A user's bars, theme, layout and widgets together, kept in the config folder: its `config.yaml`, and the
+  themes, layouts and widgets its bars use. A whole config folder shared as an addon is a config addon.
 
-**Setup id**
-: The `id` in the `manifest.json` file of the config folder, such as `john.mysetup`. Every config shared as an
-  addon has one. A config folder without a manifest has the setup id `config`.
+**Config id**
+: The `id` in the `manifest.json` file of the config folder, such as `john.myconfig`. Every config shared as an
+  addon has one. A config folder without a manifest has the config id `config`.
 
 **Settings file**
-: The one file that holds the settings of a whole setup: `%LOCALAPPDATA%\YASB\settings\SETUP_ID.json`, where
-  `SETUP_ID` is the setup id.
+: The one file that holds the settings of a whole config: `%LOCALAPPDATA%\YASB\settings\CONFIG_ID.json`, where
+  `CONFIG_ID` is the config id.
 
 **Section**
 : The part of the settings file that belongs to one addon, named after the addon's id, such as `john.weather`.
@@ -40,7 +41,7 @@ Prefs and your addon share nothing but the settings file and a few properties on
 
 1. When a bar starts, Prefs reads the settings file and gives each addon on that bar its section.
 2. When the user opens the panel, Prefs collects the entries that the theme, the layout and every widget on each bar
-   offer, and shows them after the entries the setup's author listed.
+   offer, and shows them after the entries the config's author listed.
 3. When the user clicks **Apply**, Prefs saves the changes in the settings file and gives every addon whose section
    changed its new values. The bar changes at once.
 
@@ -125,7 +126,7 @@ Item {
 
     required property BarBase bar
 
-    // The name of this widget's section in the setup's settings file
+    // The name of this widget's section in the config's settings file
     readonly property string settingsId: "john.weather"
     // The section's values. Prefs fills this in when the bar starts and after each Apply
     property var userSettings: ({})
@@ -165,7 +166,7 @@ A theme or layout takes the same properties on its root.
 
 Your addon gets less code this way, and depends on Prefs for its settings:
 
-- **Your addon needs Prefs on its bar to get its settings.** On a bar without Prefs, or in a setup without it, your
+- **Your addon needs Prefs on its bar to get its settings.** On a bar without Prefs, or in a config without it, your
   addon runs on its defaults and the settings file has no effect on it. Settings the user edits by hand also reach
   your addon through Prefs, after `yasbc reload`.
 - **The values arrive just after your addon is created.** Prefs gives them out once the bar is built and before it
@@ -198,7 +199,7 @@ Theme {
     property string accent: setting("accent", "teal")
     property real radius: setting("radius", 8)
 
-    // The name of this theme's section in the setup's settings file
+    // The name of this theme's section in the config's settings file
     readonly property string settingsId: "john.ocean"
     // This theme's settings: read when the theme loads, and again by reloadSettings()
     property var userSettings: readSettings()
@@ -212,20 +213,20 @@ Theme {
         { label: qsTr("Corners"), key: "radius", type: "number", min: 0, max: 16, step: 2, unit: "px", default: 8 },
     ]
 
-    // This theme's section of %LOCALAPPDATA%\YASB\settings\<setup id>.json. The setup id is the id in the config
+    // This theme's section of %LOCALAPPDATA%\YASB\settings\<config id>.json. The config id is the id in the config
     // folder's manifest.json, or "config" without one. No file, no section or a broken file is no settings
     function readSettings(): var {
-        let setup = "config"
+        let configId = "config"
         if (FileStore.exists("manifest.json")) {
             try {
                 const manifest = JSON.parse(FileStore.read("manifest.json"))
                 if (typeof manifest?.id === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(manifest.id))
-                    setup = manifest.id
+                    configId = manifest.id
             } catch (error) {
-                // A broken manifest leaves the setup id as "config"
+                // A broken manifest leaves the config id as "config"
             }
         }
-        const file = "%LOCALAPPDATA%\\YASB\\settings\\" + setup + ".json"
+        const file = "%LOCALAPPDATA%\\YASB\\settings\\" + configId + ".json"
         if (!FileStore.exists(file))
             return {}
         try {
@@ -264,7 +265,7 @@ Theme {
 
 How it works:
 
-- `readSettings()` finds the setup id in the config folder's `manifest.json`. `FileStore` reads a relative path from
+- `readSettings()` finds the config id in the config folder's `manifest.json`. `FileStore` reads a relative path from
   the config folder.
 - `readSettings()` returns only your section, and an empty object when the file, the section or the JSON is missing
   or broken.
@@ -282,12 +283,12 @@ and after each **Apply**, so the swatches change with the palette.
 Both examples are complete files in this repository's `.tests/examples` folder, where the tests compile them and
 run them.
 
-## Add Prefs to a setup you share
+## Add Prefs to a config you share
 
 If you share a whole YASB config, ship Prefs on its bars, so your users get one panel for everything in it.
 
 Before you begin, give your config folder a `manifest.json` with an `id`, as every config shared as an addon needs.
-The settings file is named after that id, so your setup's settings stay apart from those of other setups.
+The settings file is named after that id, so your config's settings stay apart from those of other configs.
 
 To add Prefs:
 
@@ -299,7 +300,7 @@ To add Prefs:
 
    The widget goes in your config folder's `widgets\avodahrwx.prefs` folder, so it ships with your config.
 
-2. Create a settings copy in `widgets\MyPrefs\MyPrefs.qml`, with your setup's name as the title:
+2. Create a settings copy in `widgets\MyPrefs\MyPrefs.qml`, with your config's name as the title:
 
    ```qml
    import QtQuick
@@ -307,8 +308,8 @@ To add Prefs:
 
    Addon.Prefs {
        settings {
-           title: qsTr("My setup")
-           tooltip: qsTr("My setup's settings")
+           title: qsTr("My config")
+           tooltip: qsTr("My config's settings")
        }
    }
    ```
@@ -317,7 +318,7 @@ To add Prefs:
    entries, and those that leave the reading to Prefs run on their defaults.
 4. Run `yasbc reload`.
 
-Confirm that the panel opens from each bar and shows the settings of the addons in your setup.
+Confirm that the panel opens from each bar and shows the settings of the addons in your config.
 
 ### List entries of your own
 
@@ -416,7 +417,7 @@ Set these options in the `settings` of a settings copy:
 | `tooltip` | The title | The text shown when the pointer rests on the button. |
 | `items` | `[]` | Your own entries, shown first. |
 | `gather` | `true` | If true, the addons' entries follow yours. If false, the panel shows only yours. |
-| `settingsFile` | The setup's settings file | The file Prefs reads and writes. |
+| `settingsFile` | The config's settings file | The file Prefs reads and writes. |
 | `icon` | `"\ue712"` | The button's glyph from Segoe Fluent Icons: the "more" dots. |
 | `iconRotation` | `90` | Degrees to turn the glyph; 90 makes the dots vertical. Use `0` for a glyph that's already upright. |
 | `buttonWidth` | `6` | The button's width on the bar. Fonts don't report how wide a glyph is drawn, so set this to suit your glyph, such as its `iconSize`. |
@@ -447,6 +448,6 @@ The panel's colors, fonts, corners and spacing come from the theme. Each has an 
 - To install and use Prefs, see the [README](README.md).
 - For how these ideas could become part of YASB itself, with a settings schema for every addon, see
   [Settings for YASB 3 addons: a proposal](.github/yasb-integration.md).
-- For a complete setup that uses Prefs, see [Catelier](https://github.com/avodahrwx/catelier), a YASB config
+- For a complete config that uses Prefs, see [Catelier](https://github.com/avodahrwx/catelier), a YASB config
   in the Catppuccin colors. Its theme, Purrlescence, reads its own settings file and offers seven entries, including
   accent swatches that follow the flavor in use.

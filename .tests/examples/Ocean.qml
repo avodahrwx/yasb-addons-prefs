@@ -5,14 +5,14 @@ import Yasb
 import Yasb.Themes
 
 // A theme ready for Prefs, with two settings: its accent and its corners. It reads them from its section,
-// "john.ocean", of the setup's settings file, and offers them to the Prefs panel
+// "john.ocean", of the config's settings file, and offers them to the Prefs panel
 Theme {
     id: ocean
 
     property string accent: setting("accent", "teal")
     property real radius: setting("radius", 8)
 
-    // The name of this theme's section in the setup's settings file
+    // The name of this theme's section in the config's settings file
     readonly property string settingsId: "john.ocean"
     // This theme's settings: read when the theme loads, and again by reloadSettings()
     property var userSettings: readSettings()
@@ -26,20 +26,20 @@ Theme {
         { label: qsTr("Corners"), key: "radius", type: "number", min: 0, max: 16, step: 2, unit: "px", default: 8 },
     ]
 
-    // This theme's section of %LOCALAPPDATA%\YASB\settings\<setup id>.json. The setup id is the id in the config
+    // This theme's section of %LOCALAPPDATA%\YASB\settings\<config id>.json. The config id is the id in the config
     // folder's manifest.json, or "config" without one. No file, no section or a broken file is no settings
     function readSettings(): var {
-        let setup = "config"
+        let configId = "config"
         if (FileStore.exists("manifest.json")) {
             try {
                 const manifest = JSON.parse(FileStore.read("manifest.json"))
                 if (typeof manifest?.id === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(manifest.id))
-                    setup = manifest.id
+                    configId = manifest.id
             } catch (error) {
-                // A broken manifest leaves the setup id as "config"
+                // A broken manifest leaves the config id as "config"
             }
         }
-        const file = "%LOCALAPPDATA%\\YASB\\settings\\" + setup + ".json"
+        const file = "%LOCALAPPDATA%\\YASB\\settings\\" + configId + ".json"
         if (!FileStore.exists(file))
             return {}
         try {

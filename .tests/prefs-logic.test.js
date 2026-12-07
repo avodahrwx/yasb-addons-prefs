@@ -100,13 +100,13 @@ test("an addon's section of the file", () => {
     assert.deepEqual(logic.sectionOf(broken, "a.one"), { ok: false, values: {}, error: "isn't valid JSON" })
 })
 
-test("the setup id comes from the config's manifest", () => {
-    assert.equal(logic.setupId('{ "id": "avodahrwx.catelier", "type": "config" }'), "avodahrwx.catelier")
-    assert.equal(logic.setupId(""), "config")
-    assert.equal(logic.setupId("{ broken"), "config")
-    assert.equal(logic.setupId('{ "title": "Mine" }'), "config")
-    assert.equal(logic.setupId('{ "id": "..\\\\evil" }'), "config")
-    assert.equal(logic.setupId('["avodahrwx.catelier"]'), "config")
+test("the config id comes from the config's manifest", () => {
+    assert.equal(logic.configId('{ "id": "avodahrwx.catelier", "type": "config" }'), "avodahrwx.catelier")
+    assert.equal(logic.configId(""), "config")
+    assert.equal(logic.configId("{ broken"), "config")
+    assert.equal(logic.configId('{ "title": "Mine" }'), "config")
+    assert.equal(logic.configId('{ "id": "..\\\\evil" }'), "config")
+    assert.equal(logic.configId('["avodahrwx.catelier"]'), "config")
 })
 
 test("a section's value, or the default when it doesn't fit", () => {

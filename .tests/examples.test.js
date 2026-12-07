@@ -1,4 +1,4 @@
-// Compiles the examples in AUTHORS.md against YASB, and runs them: the Ocean theme, which reads the setup's settings
+// Compiles the examples in AUTHORS.md against YASB, and runs them: the Ocean theme, which reads the config's settings
 // file itself, against test folders, and the Weather widget with the values Prefs would give it. Needs a YASB source
 // checkout with its packages in .venv: YASB_SOURCE, or yasb next to this repository, or ~/src/yasb. Without one, these
 // tests are skipped.
@@ -22,9 +22,9 @@ const TEAL = "#2aa198"
 const BLUE = "#4a90d9"
 
 // Runs the examples with a config folder holding this manifest (none when null) and a settings folder holding the
-// setup's file with this text (none when null), named after setupId. Then replaces the file with rewrite, when given.
+// config's file with this text (none when null), named after configId. Then replaces the file with rewrite, when given.
 // Weather gets weather as its userSettings
-function probe({ manifest = null, setupId = "config", settings = null, rewrite = null, weather = {} }) {
+function probe({ manifest = null, configId = "config", settings = null, rewrite = null, weather = {} }) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "prefs-examples-"))
     const config = path.join(root, "config")
     const local = path.join(root, "local")
@@ -33,7 +33,7 @@ function probe({ manifest = null, setupId = "config", settings = null, rewrite =
     fs.mkdirSync(folder, { recursive: true })
     if (manifest !== null)
         fs.writeFileSync(path.join(config, "manifest.json"), manifest)
-    const file = path.join(folder, `${setupId}.json`)
+    const file = path.join(folder, `${configId}.json`)
     if (settings !== null)
         fs.writeFileSync(file, settings)
     try {
@@ -55,11 +55,11 @@ test("the examples compile against YASB", { skip }, () => {
     assert.equal(result.status, 0, `${result.stdout}${result.stderr}`)
 })
 
-test("a theme that reads the file reads its section of the file named after the setup, and again on reloadSettings()",
+test("a theme that reads the file reads its section of the file named after the config, and again on reloadSettings()",
     { skip }, () => {
         const result = probe({
-            manifest: JSON.stringify({ id: "john.setup", type: "config" }),
-            setupId: "john.setup",
+            manifest: JSON.stringify({ id: "john.config", type: "config" }),
+            configId: "john.config",
             settings: JSON.stringify({ "john.ocean": { accent: "blue", radius: 4 } }),
             rewrite: JSON.stringify({ "john.ocean": { radius: 12 } }),
         })
