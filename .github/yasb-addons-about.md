@@ -1,9 +1,11 @@
 A button for the bar that opens one short panel for the settings of your whole config: a theme's flavor and accent, a bar border, a widget's options. You don't need to know which addon holds which setting, or edit any files.
 
-The entries come from the addons on your bars. A theme, layout or widget that supports Prefs offers its own settings, so adding one to your bar adds its settings to the panel with nothing to set up. A config's author can also list entries of their own to show first.
+**Prefs needs other addons to work with.** The panel shows the settings of the addons on your bars that support Prefs, such as [Displays](https://github.com/avodahrwx/yasb-addons-displays), [Tasks](https://github.com/avodahrwx/yasb-addons-tasks) and the Purrlescence theme in [Catelier](https://github.com/avodahrwx/catelier). With none of them, it says **No settings to show**.
 
-All the settings go in one file for the whole config, `<config id>.json` in Prefs' data folder, `%LOCALAPPDATA%\YASB\data\avodahrwx.prefs`, with a section for each addon. Updates never touch it. **Apply** shows a change at once wherever the addon supports it; for the rest the panel offers a button that reloads YASB. Closing the panel with changes you haven't applied asks whether to apply or discard them. Put the widget on every bar: addons that support Prefs get their settings through it, and run on their defaults on a bar without it.
+To use it, add `avodahrwx.prefs` to the widgets of **every** bar in `config.yaml`, then run `yasbc reload`. Addons get their settings through Prefs, so on a bar without it they use their defaults.
 
-AUTHORS.md shows addon authors how to support Prefs, with complete examples.
+**Apply** shows a change at once wherever the addon supports it; for the rest the panel offers a button that reloads YASB. Closing the panel with changes you haven't applied asks whether to apply or discard them. Your settings are kept in Prefs' data folder, `%LOCALAPPDATA%\YASB\data\avodahrwx.prefs`, so updates never touch them.
 
-The widget reads your config folder's manifest.json and reads and writes only the config's settings file, and runs `yasbc reload` when you press Reload YASB. Nothing is sent anywhere.
+To make your own theme, layout or widget show its settings in the panel, or to change the panel's title and look, see [Prefs for developers](https://github.com/avodahrwx/yasb-addons-prefs/blob/main/DEVELOPERS.md).
+
+The widget reads your config folder's manifest.json, reads and writes only its own settings files, and runs `yasbc reload` when you press Reload YASB. Nothing is sent anywhere.

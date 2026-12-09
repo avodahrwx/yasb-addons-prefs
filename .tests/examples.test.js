@@ -1,4 +1,4 @@
-// Compiles the examples in AUTHORS.md against YASB, and runs them: the Ocean theme, which reads the config's settings
+// Compiles the examples in DEVELOPERS.md against YASB, and runs them: the Ocean theme, which reads the config's settings
 // file itself, against test folders, and the Weather widget with the values Prefs would give it. Needs a YASB source
 // checkout with its packages in .venv: YASB_SOURCE, or yasb next to this repository, or ~/src/yasb. Without one, these
 // tests are skipped.
