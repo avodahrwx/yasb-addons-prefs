@@ -19,8 +19,6 @@ QtObject {
     property var openSections: ({})
     readonly property DataFolder dataFolder: DataFolder {}
     readonly property string sectionsFile: dataFolder.file("sections.json")
-    // Where the open sections were kept before YASB gave addons data folders, read when there's no file yet
-    readonly property string oldSectionsFile: "%LOCALAPPDATA%\\YASB\\avodahrwx.prefs.sections.json"
 
     signal applied(var sections)
     signal gathering()
@@ -57,6 +55,5 @@ QtObject {
     }
 
     Component.onCompleted: openSections = Logic.parseOpenSections(
-        FileStore.exists(sectionsFile) ? FileStore.read(sectionsFile)
-            : FileStore.exists(oldSectionsFile) ? FileStore.read(oldSectionsFile) : "")
+        FileStore.exists(sectionsFile) ? FileStore.read(sectionsFile) : "")
 }

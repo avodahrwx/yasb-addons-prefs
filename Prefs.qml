@@ -15,7 +15,7 @@ import "prefs-logic.js" as Logic
 // widgets on the bars offer through their prefsItems. Prefs hands each addon on its bar its section, in the addon's userSettings, when the bar starts and
 // after each Apply; an addon that reads the file itself gets its reloadSettings() called instead. An addon with
 // neither takes a change when YASB next loads it, which the Reload YASB button does. Closing the panel with changes
-// not applied asks whether to apply or discard them. AUTHORS.md has the details.
+// not applied asks whether to apply or discard them. DEVELOPERS.md has the details.
 Item {
     id: root
 
@@ -26,7 +26,7 @@ Item {
         // The panel's header, and the text shown when the pointer rests on the button
         property string title: qsTr("Settings")
         property string tooltip: title
-        // The author's entries, each { label, addon, key, type, default } and more, as AUTHORS.md describes
+        // The author's entries, each { label, addon, key, type, default } and more, as DEVELOPERS.md describes
         property var items: []
         // Whether the entries the addons on the bars offer follow the author's
         property bool gather: true
@@ -362,18 +362,7 @@ Item {
     Keys.onReturnPressed: togglePopup()
     Keys.onSpacePressed: togglePopup()
 
-    // Before YASB gave addons data folders, Prefs kept the settings file in %LOCALAPPDATA%\YASB\settings. Copies it
-    // across once, when there's no file in the data folder yet, so nobody's settings are lost. The old file stays
-    function moveOldFile() {
-        const old = "%LOCALAPPDATA%\\YASB\\settings\\" + settings.configId + ".json"
-        if (settings.settingsFile === "" || FileStore.exists(settings.settingsFile) || !FileStore.exists(old))
-            return
-        if (!FileStore.write(settings.settingsFile, FileStore.read(old)))
-            console.warn("Prefs: couldn't copy " + old + " to " + settings.settingsFile)
-    }
-
     Component.onCompleted: {
-        moveOldFile()
         logProblems()
         // After the rest of the bar is made, so the widgets in later slots are there too
         Qt.callLater(root.deliverAll)
