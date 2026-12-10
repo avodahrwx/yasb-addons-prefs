@@ -35,19 +35,33 @@ Prefs checks for `prefsSave()`, then `prefsReload()`, then a writable `prefsValu
 way it finds. A writable `property var prefsValues: ({})` that Prefs hands values to is the third way. Don't use it
 for new code: on a bar without Prefs, the addon then runs on its defaults.
 
-## 2. Choose the settings to offer
+## 2. Choose the settings to offer, sparingly
 
-Offer what people change by taste or habit, and leave the rest in `component Settings`:
+The panel belongs to the user's whole config. Every entry an addon offers sits next to every other addon's, so a
+config of ten widgets that each offer everything becomes a long list nobody reads. Offer the few settings people
+actually change, and leave the rest in `component Settings`, where a wrapper can still reach them.
 
-- **Offer:** accent and other colors, units, time and date formats, density or size, showing or hiding a part of the
-  widget, an update interval within a sensible range, which of a few modes a click uses.
-- **Don't offer:**
-  - secrets such as tokens and API keys: they belong in `.env`, read with `Environment`;
-  - paths, free text and hotkeys: Prefs has no text entry, on purpose;
-  - anything only a developer would change, such as paddings that keep the layout working;
-  - anything that differs per monitor or per bar: every copy of an addon gets the same values.
-- Keep it to about 3 to 8 entries per addon. Put the ones people change most first.
-- Use the same words as the widget's own UI, and add a `hint` only when the label alone could be misread.
+- **Start from none.** Most widgets need 0 to 3 entries. A theme, which sets the look of the whole bar, may need up to
+  about 8. A widget with nothing worth changing has no `prefsItems` at all.
+- **Offer a setting only when both are true:** someone who never opens a QML file would want to change it, and they
+  would see the change on their bar. Good fits are accent and other colors in a theme, units, time and date formats,
+  density, showing or hiding a part of a widget, and which of a few modes a click uses. A setting the addon can't
+  work without, such as which service to use, belongs there too when the addon has no other way to ask for it.
+- **One entry per idea.** Make one choice of modes instead of several toggles that only make sense together. An
+  interval with an off switch is one choice, such as Off, 5, 15, 30 or 60 minutes, not a toggle and a slider.
+- **Leave out what the theme decides,** such as a widget's own colors, fonts and corners, unless the widget is meant
+  to differ from the theme. Two addons offering the same thing is worse than neither.
+- **Leave out** secrets such as tokens and API keys (they belong in `.env`, read with `Environment`), paths, free
+  text and hotkeys (Prefs has no text entry, on purpose), anything only a developer would change, and anything that
+  differs per monitor or per bar, since every copy of an addon gets the same values.
+- **Put the entries people change most first,** and use the same words as the widget's own UI. Add a `hint` only when
+  the label alone could be misread.
+
+**Propose the list to the user before you write it:** each entry with its control, a few words on why it's worth a
+row, and the options you left in `Settings`. Write the entries once they agree.
+
+For a config of many addons, the config's author can show a short list of their own first, with `items`, and set
+`gather: false` to show only that (see section 5).
 
 ## 3. Write the entries
 

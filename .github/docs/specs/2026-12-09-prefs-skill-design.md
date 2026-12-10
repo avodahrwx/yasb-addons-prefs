@@ -28,9 +28,12 @@ It agrees with the `yasb` skill's rules:
    their config folder has `widgets\avodahrwx.prefs`.
 2. **Which way:** `prefsSave()` when the addon already stores its settings, otherwise `PrefsReader`. The hand-over is
    for existing code only. The `qmldir` line when the folder has one.
-3. **Which settings to offer:** what people change by taste or habit (accent and colors, units, formats, density,
-   showing or hiding parts, intervals within a sensible range). Not secrets, paths, free text, anything only a
-   developer would touch, or anything that changes per monitor. About 3 to 8 entries per addon.
+3. **Which settings to offer, sparingly.** The panel belongs to the whole config, so every entry competes with every
+   other addon's. Start from none: most widgets need 0 to 3 entries, a theme up to about 8. Offer a setting only when
+   someone who never opens QML would want to change it and would see the change; one entry per idea; leave the look
+   to the theme. Not secrets, paths, free text, anything only a developer would touch, or anything that changes per
+   monitor. The agent proposes its list to the user before writing it. (Added after the first draft, at the user's
+   request: the panel must not fill up with every option of every widget.)
 4. **How each shows:** buttons for up to four choices, a dropdown for more, swatches for colors, a switch for on and
    off, a slider with a sensible range, `step` and `unit`.
 5. **A config:** a settings copy, the author's own entries first, `gather`.

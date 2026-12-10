@@ -138,6 +138,22 @@ Then choose how your addon gets its values:
 Use PrefsReader, unless your addon already keeps its settings somewhere. Prefs checks for `prefsSave()`, then
 `prefsReload()`, then a writable `prefsValues`, and treats your addon the first way it finds.
 
+### Choose your entries sparingly
+
+The panel belongs to the user's whole config, and your entries sit next to every other addon's. If each addon offers
+everything, the panel becomes a long list nobody reads. Offer the few settings people actually change, and leave the
+rest in your `component Settings`, where a wrapper can still reach them.
+
+- **Start from none.** Most widgets need 0 to 3 entries, and a theme, which sets the look of the whole bar, up to
+  about 8. A widget with nothing worth changing doesn't need `prefsItems` at all.
+- **Offer a setting when someone who never opens a QML file would want to change it, and would see the change on
+  their bar,** such as units, a format, density, or showing a part of the widget. A setting your addon can't work
+  without, such as which service to use, belongs there too when there's no other way to ask for it.
+- **One entry per idea.** An interval with an off switch is one choice, such as Off, 5, 15, 30 or 60 minutes, not a
+  toggle and a slider.
+- **Leave the look to the theme.** A widget's own colors, fonts and corners belong in the panel only when the widget
+  is meant to differ from the theme.
+
 ### Read them with PrefsReader
 
 [`PrefsReader.qml`](PrefsReader.qml) reads your section of Prefs' file. Copy it into your addon's folder and use it by
