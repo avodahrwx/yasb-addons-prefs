@@ -1,7 +1,7 @@
 # Prefs for developers
 
 This guide is for people who write themes, layouts and widgets for [YASB](https://github.com/amnweb/yasb) 3, and for
-people who share a whole config. It starts with how YASB 3 keeps settings, shows where Prefs fits in, and then covers
+people who share a packaged status bar config. It starts with how YASB 3 keeps settings, shows where Prefs fits in, and then covers
 what you need to support Prefs in an addon or ship it in a config. For installing and using Prefs, see the
 [README](README.md).
 
