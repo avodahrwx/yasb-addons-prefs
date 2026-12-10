@@ -22,8 +22,8 @@ Each addon on your bar that supports Prefs adds its settings to the panel, in a 
 clicking its heading. Add such an addon to your bar and its settings show up there, with nothing to set up.
 
 Each setting is a dropdown, a row of buttons, a set of color swatches, a switch or a slider. One you've changed but
-not applied shows in bold, in the accent color. **Apply** saves your changes and the bar updates without a restart.
-If you close the panel first, it asks whether to apply or discard them.
+not applied shows in bold, with a mark in the accent color beside it. **Apply** saves your changes and the bar
+updates without a restart. If you close the panel first, it asks whether to apply or discard them.
 
 Your settings are kept in a folder of their own, so installing or updating an addon never touches them.
 
