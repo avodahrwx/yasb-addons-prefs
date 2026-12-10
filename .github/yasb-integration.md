@@ -13,7 +13,7 @@ YASB 3 keeps settings.
 
 An addon that supports Prefs can get its settings in one of two ways, and each has a gap.
 
-**Prefs hands them over.** The Prefs widget finds the addons on its bar and sets their `userSettings` when the bar
+**Prefs hands them over.** The Prefs widget finds the addons on its bar and sets their `prefsValues` when the bar
 starts and after each Apply. An addon on a bar without Prefs, or in a config whose user took Prefs off the bars,
 runs on its defaults even though the file still holds the user's choices. Prefs also has to announce each Apply to
 its copies on the other bars, through a shared singleton.
@@ -38,8 +38,8 @@ function readSettings(): var {
     ...
 }
 // 4. Wait for Prefs to call this after an Apply. A hand edit shows only after yasbc reload
-function reloadSettings() {
-    userSettings = readSettings()
+function prefsReload() {
+    prefsValues = readSettings()
 }
 ```
 
@@ -57,7 +57,7 @@ A type in `import Yasb` that watches one file:
 ```qml
 FileWatcher {
     path: settingsFile
-    onChanged: root.userSettings = root.readSettings()
+    onChanged: root.prefsValues = root.readSettings()
 }
 ```
 
@@ -73,7 +73,7 @@ shape works, as long as it behaves this way:
   such as 100 ms.
 - **It uses Windows' change events, not polling.** YASB already uses `QFileSystemWatcher` for the apps list.
 
-This removes `reloadSettings()`, Prefs' announcements between bars and its **Reload YASB** prompt. Each addon watches its own
+This removes `prefsReload()`, Prefs' announcements between bars and its **Reload YASB** prompt. Each addon watches its own
 file, so a change from the panel, a hand edit or a script applies at once, on every bar. It isn't specific to
 settings either: any addon whose data another program or widget writes, such as a token file, needs the same.
 
@@ -101,11 +101,11 @@ The 25 lines above become:
 ```qml
 readonly property DataFolder prefsFolder: DataFolder { addon: "avodahrwx.prefs" }
 readonly property string settingsFile: prefsFolder.file((FileStore.configId || "config") + ".json")
-property var userSettings: readSection()
+property var prefsValues: readSection()
 
 function readSection(): var {
     try {
-        const section = JSON.parse(FileStore.read(settingsFile) || "{}")[settingsId]
+        const section = JSON.parse(FileStore.read(settingsFile) || "{}")[prefsId]
         return section !== null && typeof section === "object" && !Array.isArray(section) ? section : {}
     } catch (error) {
         return {}
@@ -114,7 +114,7 @@ function readSection(): var {
 
 FileWatcher {
     path: root.settingsFile
-    onChanged: root.userSettings = root.readSection()
+    onChanged: root.prefsValues = root.readSection()
 }
 ```
 

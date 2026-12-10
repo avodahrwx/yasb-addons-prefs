@@ -23,7 +23,7 @@ const BLUE = "#4a90d9"
 
 // Runs the examples with a config folder holding this manifest (none when null) and Prefs' data folder holding the
 // config's file with this text (none when null), named after configId. Then replaces the file with rewrite, when given.
-// Weather gets weather as its userSettings
+// Weather gets weather as its prefsValues
 function probe({ manifest = null, configId = "config", settings = null, rewrite = null, weather = {} }) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "prefs-examples-"))
     const config = path.join(root, "config")
@@ -55,7 +55,7 @@ test("the examples compile against YASB", { skip }, () => {
     assert.equal(result.status, 0, `${result.stdout}${result.stderr}`)
 })
 
-test("a theme that reads the file reads its section of the file named after the config, and again on reloadSettings()",
+test("a theme that reads the file reads its section of the file named after the config, and again on prefsReload()",
     { skip }, () => {
         const result = probe({
             manifest: JSON.stringify({ id: "john.config", type: "config" }),

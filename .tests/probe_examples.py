@@ -3,9 +3,9 @@
 python probe_examples.py <YASB source checkout> <examples folder> <settings file> '<JSON text or null>' '<JSON>'
 
 Set LOCALAPPDATA and YASB_CONFIG_HOME to test folders first: Ocean finds the config's settings file through them.
-Weather reads no file: it's given the last argument as its userSettings, as Prefs gives it its section. The output,
+Weather reads no file: it's given the last argument as its prefsValues, as Prefs gives it its section. The output,
 as JSON, holds Ocean's accent and corners and Weather's units, as loaded ("before"), and again after the settings
-file is replaced with the given text and Ocean's reloadSettings() runs ("after"); with null, the file is left as it
+file is replaced with the given text and Ocean's prefsReload() runs ("after"); with null, the file is left as it
 is. Run it with the checkout's own Python, which has PyQt6.
 """
 
@@ -42,7 +42,7 @@ def create(file, properties):
 ocean = create("Ocean.qml", {})
 # The widget's bar is required; nothing here uses it
 weather = create(os.path.join("Weather", "Weather.qml"), {"bar": None})
-weather.setProperty("userSettings", weather_settings)
+weather.setProperty("prefsValues", weather_settings)
 
 
 def values():
@@ -58,7 +58,7 @@ result = {"before": values()}
 if rewrite is not None:
     with open(settings_file, "w", encoding="utf-8") as file:
         file.write(rewrite)
-    QMetaObject.invokeMethod(ocean, "reloadSettings")
+    QMetaObject.invokeMethod(ocean, "prefsReload")
     app.processEvents()
 result["after"] = values()
 print(json.dumps(result))

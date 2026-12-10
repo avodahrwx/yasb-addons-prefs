@@ -13,9 +13,9 @@ Theme {
     property real radius: setting("radius", 8)
 
     // The name of this theme's section in the config's settings file
-    readonly property string settingsId: "john.ocean"
-    // This theme's settings: read when the theme loads, and again by reloadSettings()
-    property var userSettings: readSettings()
+    readonly property string prefsId: "john.ocean"
+    // This theme's settings: read when the theme loads, and again by prefsReload()
+    property var prefsValues: readSettings()
 
     // The settings as the Prefs panel shows them, under this title
     readonly property string prefsTitle: "Ocean"
@@ -44,7 +44,7 @@ Theme {
         if (!FileStore.exists(file))
             return {}
         try {
-            const section = JSON.parse(FileStore.read(file))?.[settingsId]
+            const section = JSON.parse(FileStore.read(file))?.[prefsId]
             return section !== null && typeof section === "object" && !Array.isArray(section) ? section : {}
         } catch (error) {
             console.warn(`Ocean: ${file} isn't valid JSON, so the defaults are used: ${error}`)
@@ -53,13 +53,13 @@ Theme {
     }
 
     // Prefs calls this after it saves the file
-    function reloadSettings() {
-        userSettings = readSettings()
+    function prefsReload() {
+        prefsValues = readSettings()
     }
 
     // A setting from the section, or the default when it isn't set or has a value of another type
     function setting(name: string, fallback: var): var {
-        const value = userSettings[name]
+        const value = prefsValues[name]
         return typeof value === typeof fallback ? value : fallback
     }
 

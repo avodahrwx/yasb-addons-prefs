@@ -51,12 +51,12 @@ sequenceDiagram
     participant Addon as Your addon
     Note over File,Addon: When a bar starts
     Prefs->>File: read
-    Prefs->>Addon: userSettings = its section
+    Prefs->>Addon: prefsValues = its section
     Note over File,Addon: When the user opens the panel
     Prefs->>Addon: collect prefsItems
     User->>Prefs: change settings, click Apply
     Prefs->>File: write
-    Prefs->>Addon: userSettings = its new section,<br>or call reloadSettings()
+    Prefs->>Addon: prefsValues = its new section,<br>or call prefsReload()
 ```
 
 Your addon never imports Prefs. It declares a few properties, and Prefs finds them on the bar. On a bar without
@@ -97,17 +97,17 @@ layout.
 
 | Property | Required | Purpose |
 | --- | --- | --- |
-| `readonly property string settingsId` | Yes | Your addon's id, such as `john.weather`. It names your section. |
-| `property var userSettings: ({})` | Yes | Your section's values. Prefs sets it, so it can't be read-only. |
+| `readonly property string prefsId` | Yes | Your addon's id, such as `john.weather`. It names your section. |
+| `property var prefsValues: ({})` | Yes | Your section's values. Prefs sets it, so it can't be read-only. |
 | `readonly property var prefsItems` | To appear in the panel | Your [entries](#entries), without an `addon` field. |
-| `readonly property string prefsTitle` | No | The heading above your entries. Defaults to `settingsId`. |
+| `readonly property string prefsTitle` | No | The heading above your entries. Defaults to `prefsId`. |
 
-Then bind each setting to its value in `userSettings`. The file can be edited by hand, so treat anything you don't
+Then bind each setting to its value in `prefsValues`. The file can be edited by hand, so treat anything you don't
 expect as the default:
 
 ```qml
-readonly property string units: userSettings.units === "imperial" ? "imperial" : "metric"
-readonly property real radius: typeof userSettings.radius === "number" ? userSettings.radius : 8
+readonly property string units: prefsValues.units === "imperial" ? "imperial" : "metric"
+readonly property real radius: typeof prefsValues.radius === "number" ? prefsValues.radius : 8
 ```
 
 The following widget shows the temperature in the units the user picks:
@@ -125,11 +125,11 @@ Item {
     required property BarBase bar
 
     // The name of this widget's section in the config's settings file
-    readonly property string settingsId: "john.weather"
+    readonly property string prefsId: "john.weather"
     // The section's values. Prefs fills this in when the bar starts and after each Apply
-    property var userSettings: ({})
+    property var prefsValues: ({})
     // Straight from the file, which may have been edited by hand, so anything unexpected is the default
-    readonly property string units: userSettings.units === "imperial" ? "imperial" : "metric"
+    readonly property string units: prefsValues.units === "imperial" ? "imperial" : "metric"
 
     // The settings as the Prefs panel shows them, under this title
     readonly property string prefsTitle: "Weather"
@@ -154,9 +154,9 @@ Keep these in mind:
 
 - **Give each entry the same `default` your code uses.** If they differ, the panel shows one value while the bar uses
   the other.
-- **Use bindings, or `onUserSettingsChanged`.** Prefs hands over the values just after the bar is built, before it
+- **Use bindings, or `onPrefsValuesChanged`.** Prefs hands over the values just after the bar is built, before it
   appears. Code in `Component.onCompleted` still sees the defaults.
-- **Don't change `userSettings` yourself.** Prefs replaces the whole object, and never saves what you put in it.
+- **Don't change `prefsValues` yourself.** Prefs replaces the whole object, and never saves what you put in it.
 - **`prefsItems` can follow your settings.** It's an ordinary binding, and Prefs reads it each time the panel opens.
   A theme can color its accent swatches from the palette in use, for example.
 - **An addon on several bars** offers its entries once, and every copy of it gets the same section.
@@ -166,20 +166,20 @@ after **Apply** your addon changes at once and the file has your section.
 
 ### Read the file yourself
 
-With `userSettings` alone, your addon depends on the Prefs widget to hand it its values. On a bar where the user
+With `prefsValues` alone, your addon depends on the Prefs widget to hand it its values. On a bar where the user
 hasn't put Prefs, or after they take it off their bars, your addon runs on its defaults, even though the settings file
 still holds what they chose.
 
 If your settings should apply wherever your addon runs, read the file yourself:
 
-1. Read your section when your addon loads, and keep it in `userSettings`.
-2. Add a `reloadSettings()` function that reads it again.
+1. Read your section when your addon loads, and keep it in `prefsValues`.
+2. Add a `prefsReload()` function that reads it again.
 
 Prefs sees the function and changes how it treats your addon. It doesn't hand over values when the bar starts,
-since your addon has already read them, and after each **Apply** it calls `reloadSettings()` instead of setting
-`userSettings`. The panel works the same either way.
+since your addon has already read them, and after each **Apply** it calls `prefsReload()` instead of setting
+`prefsValues`. The panel works the same either way.
 
-The following theme does this. Copy `readSettings()`, `reloadSettings()` and `setting()` as they are, and change only
+The following theme does this. Copy `readSettings()`, `prefsReload()` and `setting()` as they are, and change only
 the name in the warning:
 
 ```qml
@@ -196,9 +196,9 @@ Theme {
     property real radius: setting("radius", 8)
 
     // The name of this theme's section in the config's settings file
-    readonly property string settingsId: "john.ocean"
-    // This theme's settings: read when the theme loads, and again by reloadSettings()
-    property var userSettings: readSettings()
+    readonly property string prefsId: "john.ocean"
+    // This theme's settings: read when the theme loads, and again by prefsReload()
+    property var prefsValues: readSettings()
 
     // The settings as the Prefs panel shows them, under this title
     readonly property string prefsTitle: "Ocean"
@@ -227,7 +227,7 @@ Theme {
         if (!FileStore.exists(file))
             return {}
         try {
-            const section = JSON.parse(FileStore.read(file))?.[settingsId]
+            const section = JSON.parse(FileStore.read(file))?.[prefsId]
             return section !== null && typeof section === "object" && !Array.isArray(section) ? section : {}
         } catch (error) {
             console.warn(`Ocean: ${file} isn't valid JSON, so the defaults are used: ${error}`)
@@ -236,13 +236,13 @@ Theme {
     }
 
     // Prefs calls this after it saves the file
-    function reloadSettings() {
-        userSettings = readSettings()
+    function prefsReload() {
+        prefsValues = readSettings()
     }
 
     // A setting from the section, or the default when it isn't set or has a value of another type
     function setting(name: string, fallback: var): var {
-        const value = userSettings[name]
+        const value = prefsValues[name]
         return typeof value === typeof fallback ? value : fallback
     }
 
@@ -275,7 +275,7 @@ An entry is one setting in the panel:
 | `key` | Yes | The key in the section. |
 | `type` | Yes | `choice`, `toggle` or `number`. |
 | `default` | Yes | The addon's own default. The panel shows it when the key isn't set, and **Reset to defaults** returns to it. |
-| `addon` | In a config's `items` only | The `settingsId` of the addon whose section holds the value. |
+| `addon` | In a config's `items` only | The `prefsId` of the addon whose section holds the value. |
 | `section` | No | A heading that starts a new section of the panel, which opens and closes. |
 | `hint` | No | One line of help under the setting. |
 | `choices` | For `choice` | The values to choose from. |

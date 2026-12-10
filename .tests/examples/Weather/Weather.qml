@@ -12,11 +12,11 @@ Item {
     required property BarBase bar
 
     // The name of this widget's section in the config's settings file
-    readonly property string settingsId: "john.weather"
+    readonly property string prefsId: "john.weather"
     // The section's values. Prefs fills this in when the bar starts and after each Apply
-    property var userSettings: ({})
+    property var prefsValues: ({})
     // Straight from the file, which may have been edited by hand, so anything unexpected is the default
-    readonly property string units: userSettings.units === "imperial" ? "imperial" : "metric"
+    readonly property string units: prefsValues.units === "imperial" ? "imperial" : "metric"
 
     // The settings as the Prefs panel shows them, under this title
     readonly property string prefsTitle: "Weather"

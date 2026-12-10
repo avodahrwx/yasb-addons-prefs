@@ -12,8 +12,8 @@ import "prefs-logic.js" as Logic
 // Prefs: a small panel of settings for the whole config, such as the theme's flavor, accent and bar border. The config
 // keeps them in one file, <config id>.json in Prefs' data folder, %LOCALAPPDATA%\YASB\data\avodahrwx.prefs, with a
 // section for each addon. The entries are the author's list in a settings copy, then those the theme, layout and
-// widgets on the bars offer through their prefsItems. Prefs hands each addon on its bar its section, in the addon's userSettings, when the bar starts and
-// after each Apply; an addon that reads the file itself gets its reloadSettings() called instead. An addon with
+// widgets on the bars offer through their prefsItems. Prefs hands each addon on its bar its section, in the addon's prefsValues, when the bar starts and
+// after each Apply; an addon that reads the file itself gets its prefsReload() called instead. An addon with
 // neither takes a change when YASB next loads it, which the Reload YASB button does. Closing the panel with changes
 // not applied asks whether to apply or discard them. DEVELOPERS.md has the details.
 Item {
@@ -139,11 +139,11 @@ Item {
         logged = next
     }
 
-    // The theme, the layout and every item on this bar that keeps settings, which is any object with a settingsId
+    // The theme, the layout and every item on this bar that keeps settings, which is any object with a prefsId
     function addonsOnBar(): var {
         const found = []
         const add = object => {
-            if (object && typeof object.settingsId === "string" && object.settingsId !== ""
+            if (object && typeof object.prefsId === "string" && object.prefsId !== ""
                     && found.indexOf(object) < 0)
                 found.push(object)
         }
@@ -160,7 +160,7 @@ Item {
     // What the addons on this bar offer for the panel
     function offersOnBar(): var {
         return addonsOnBar().filter(addon => Array.isArray(addon.prefsItems)).map(addon => ({
-            addon: addon.settingsId,
+            addon: addon.prefsId,
             title: typeof addon.prefsTitle === "string" ? addon.prefsTitle : "",
             items: addon.prefsItems,
         }))
@@ -276,26 +276,26 @@ Item {
     // The addons on this bar whose sections were saved read them again
     function reloadBar(sections: var) {
         for (const addon of addonsOnBar()) {
-            if (sections.indexOf(addon.settingsId) >= 0 && deliver(addon))
-                PrefsBus.cover([addon.settingsId])
+            if (sections.indexOf(addon.prefsId) >= 0 && deliver(addon))
+                PrefsBus.cover([addon.prefsId])
         }
     }
 
     // Gives an addon its section of the file. One that reads the file itself reads it again, through its
-    // reloadSettings(); any other with a userSettings property gets the section's values there. False for an addon
+    // prefsReload(); any other with a prefsValues property gets the section's values there. False for an addon
     // that has neither
     function deliver(addon: var): bool {
-        if (typeof addon.reloadSettings === "function") {
-            addon.reloadSettings()
+        if (typeof addon.prefsReload === "function") {
+            addon.prefsReload()
             return true
         }
-        if (typeof addon.userSettings !== "object")
+        if (typeof addon.prefsValues !== "object")
             return false
         try {
-            addon.userSettings = Object.assign({}, Logic.sectionOf(file, addon.settingsId).values)
+            addon.prefsValues = Object.assign({}, Logic.sectionOf(file, addon.prefsId).values)
             return true
         } catch (error) {
-            // A read-only userSettings: the addon reads its settings some other way
+            // A read-only prefsValues: the addon reads its settings some other way
             return false
         }
     }
@@ -304,7 +304,7 @@ Item {
     function deliverAll() {
         readFile()
         for (const addon of addonsOnBar()) {
-            if (typeof addon.reloadSettings !== "function")
+            if (typeof addon.prefsReload !== "function")
                 deliver(addon)
         }
     }
