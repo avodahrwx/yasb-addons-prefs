@@ -204,6 +204,42 @@ function sectionOf(file, addon) {
     return { ok: true, values: file.values[addon], error: "" }
 }
 
+// The sections of the addons that keep their own settings, from the offers of the addons on the bars, as { addon:
+// section }, each section like sectionOf's. An offer with owner true carries a copy of the addon's prefsValues; one
+// that isn't an object is a section that can't be read. An addon found twice, on another bar, counts once
+function ownedSections(offers) {
+    var result = {}
+    var list = Array.isArray(offers) ? offers : []
+    for (var i = 0; i < list.length; i++) {
+        var offer = list[i]
+        if (!isObject(offer) || offer.owner !== true || !isText(offer.addon) || has(result, offer.addon))
+            continue
+        result[offer.addon] = isObject(offer.values)
+            ? { ok: true, values: offer.values, error: "" }
+            : { ok: false, values: {}, error: "can't be read" }
+    }
+    return result
+}
+
+// Where an addon's values come from: its own storage when it keeps its settings, otherwise its section of the file
+function sourceOf(file, owned, addon) {
+    return has(owned, addon) ? owned[addon] : sectionOf(file, addon)
+}
+
+// changesBySection's result split in two: the sections saved in the settings file, and the changes of the addons that
+// keep their own settings, as { addon: { key: value } } for their prefsSave()
+function splitChanges(bySection, owned) {
+    var file = {}
+    var own = {}
+    for (var addon in bySection) {
+        if (has(owned, addon))
+            own[addon] = Object.assign({}, bySection[addon].changes)
+        else
+            file[addon] = bySection[addon]
+    }
+    return { file: file, owned: own }
+}
+
 function fits(entry, value) {
     if (entry.type === "choice")
         return choiceIndex(entry, value) >= 0
@@ -339,4 +375,4 @@ function sectionOpen(saved, title, first) {
 if (typeof module !== "undefined")
     module.exports = { checkEntries, gatherItems, configId, parseSettings, sectionOf, valueFor, choiceIndex,
         choiceLabel, numberText, snapNumber, changesBySection, mergeSettings, uncovered, groupEntries, changedCount,
-        parseOpenSections, sectionOpen }
+        parseOpenSections, sectionOpen, ownedSections, sourceOf, splitChanges }

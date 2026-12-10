@@ -11,40 +11,29 @@ YASB 3 keeps settings.
 
 ## The problem
 
-An addon that supports Prefs can get its settings in one of two ways, and each has a gap.
+An addon can take part in Prefs in three ways, and each runs into the same two limits of QML: it can't learn that a
+file changed, and it can't ask YASB where another addon's data folder is or what the config's id is.
 
-**Prefs hands them over.** The Prefs widget finds the addons on its bar and sets their `prefsValues` when the bar
-starts and after each Apply. An addon on a bar without Prefs, or in a config whose user took Prefs off the bars,
-runs on its defaults even though the file still holds the user's choices. Prefs also has to announce each Apply to
-its copies on the other bars, through a shared singleton.
+**Prefs hands the values over.** The Prefs widget finds the addons on its bar and sets their `prefsValues` when the
+bar starts and after each Apply. An addon on a bar without Prefs runs on its defaults even though the file still holds
+the user's choices. Prefs also has to announce each Apply to its copies on the other bars, through a shared singleton.
 
-**The addon reads the file itself.** Its settings then apply on every bar. But each such addon carries about 25
-lines of code that YASB could make unnecessary:
+**The addon reads Prefs' file, through `PrefsReader`.** Its settings then apply on every bar. `PrefsReader.qml` is a
+small file that authors copy into their addon, and it has to work around both limits:
 
 ```qml
-function readSettings(): var {
-    // 1. Find the config's id, which YASB already knows, by parsing manifest.json again
-    let configId = "config"
-    if (FileStore.exists("manifest.json")) {
-        try {
-            const manifest = JSON.parse(FileStore.read("manifest.json"))
-            if (typeof manifest?.id === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(manifest.id))
-                configId = manifest.id
-        } catch (error) {}
-    }
-    // 2. Hard-code where YASB keeps another addon's data folder
-    const file = "%LOCALAPPDATA%\\YASB\\data\\avodahrwx.prefs\\" + configId + ".json"
-    // 3. Read and parse the section
-    ...
-}
-// 4. Wait for Prefs to call this after an Apply. A hand edit shows only after yasbc reload
-function prefsReload() {
-    prefsValues = readSettings()
-}
+// 1. Find the config's id, which YASB already knows, by parsing manifest.json again
+// 2. Hard-code where YASB keeps another addon's data folder
+readonly property string file: "%LOCALAPPDATA%\\YASB\\data\\avodahrwx.prefs\\" + configId() + ".json"
+// 3. Read again only when Prefs calls the addon's prefsReload() after an Apply. A hand edit shows after yasbc reload
+function reload() { state = read() }
 ```
 
 Steps 1 and 2 copy what `file_store.py` already does in `_config_id()` and `_data_folder()`, and break if YASB
-changes how data folders are laid out. Step 4 exists only because QML can't tell when a file changed.
+changes how data folders are laid out. Step 3 exists only because QML can't tell when a file changed.
+
+**The addon keeps its own settings, and Prefs saves changes through its `prefsSave()`.** Changes from the panel arrive
+at once. A hand edit to the addon's own file doesn't, for the same reason as step 3.
 
 ## What YASB could add
 
@@ -73,8 +62,8 @@ shape works, as long as it behaves this way:
   such as 100 ms.
 - **It uses Windows' change events, not polling.** YASB already uses `QFileSystemWatcher` for the apps list.
 
-This removes `prefsReload()`, Prefs' announcements between bars and its **Reload YASB** prompt. Each addon watches its own
-file, so a change from the panel, a hand edit or a script applies at once, on every bar. It isn't specific to
+This removes `prefsReload()`, Prefs' announcements between bars and its **Reload YASB** prompt. Each addon watches
+its own file, so a change from the panel, a hand edit or a script applies at once, on every bar. It isn't specific to
 settings either: any addon whose data another program or widget writes, such as a token file, needs the same.
 
 ### 2. Name another addon's data folder
@@ -96,31 +85,22 @@ config would then all agree on it, without each parsing the manifest.
 
 ## With all three
 
-The 25 lines above become:
+`PrefsReader` would find the file through YASB and watch it:
 
 ```qml
 readonly property DataFolder prefsFolder: DataFolder { addon: "avodahrwx.prefs" }
-readonly property string settingsFile: prefsFolder.file((FileStore.configId || "config") + ".json")
-property var prefsValues: readSection()
-
-function readSection(): var {
-    try {
-        const section = JSON.parse(FileStore.read(settingsFile) || "{}")[prefsId]
-        return section !== null && typeof section === "object" && !Array.isArray(section) ? section : {}
-    } catch (error) {
-        return {}
-    }
-}
+readonly property string file: prefsFolder.file((FileStore.configId || "config") + ".json")
 
 FileWatcher {
-    path: root.settingsFile
-    onChanged: root.prefsValues = root.readSection()
+    path: reader.file
+    onChanged: reader.reload()
 }
 ```
 
-Prefs would then only write the file. It would stop handing values to addons and announcing saves between bars,
-and its reload prompt would go. An addon would need nothing from Prefs except the file's name, and would work the same on a bar
-with or without it.
+Authors would copy the new `PrefsReader.qml`, and their own code would stay the same. Prefs would then only write
+the file: it would stop handing values to addons and announcing saves between bars, and its reload prompt would go.
+An addon would need nothing from Prefs except the file's name, and would work the same on a bar with or without it.
+An addon that keeps its own settings would watch its own file the same way.
 
 ## Not asked for
 

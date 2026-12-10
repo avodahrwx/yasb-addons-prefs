@@ -1,7 +1,7 @@
-// Compiles the examples in DEVELOPERS.md against YASB, and runs them: the Ocean theme, which reads the config's settings
-// file itself, against test folders, and the Weather widget with the values Prefs would give it. Needs a YASB source
-// checkout with its packages in .venv: YASB_SOURCE, or yasb next to this repository, or ~/src/yasb. Without one, these
-// tests are skipped.
+// Compiles the examples in DEVELOPERS.md against YASB, and runs them: the Ocean theme, which reads the config's
+// settings file through PrefsReader, against test folders, and the Weather widget with the values Prefs would give it.
+// Needs a YASB source checkout with its packages in .venv: YASB_SOURCE, or yasb next to this repository, or ~/src/yasb.
+// Without one, these tests are skipped.
 const test = require("node:test")
 const assert = require("node:assert/strict")
 const fs = require("node:fs")
@@ -108,3 +108,17 @@ function findCheckPy() {
     }
     throw new Error(`check.py not found under ${cache}; set CHECK_PY`)
 }
+
+test("the examples' copy of PrefsReader.qml is the repository's", () => {
+    const copy = fs.readFileSync(path.join(examples, "PrefsReader.qml"))
+    assert.ok(copy.equals(fs.readFileSync(path.join(repo, "PrefsReader.qml"))),
+        "copy PrefsReader.qml into .tests/examples")
+})
+
+test("DEVELOPERS.md shows the examples as they are in .tests/examples", () => {
+    const guide = fs.readFileSync(path.join(repo, "DEVELOPERS.md"), "utf8").replace(/\r\n/g, "\n")
+    for (const file of ["Ocean.qml", path.join("Clock", "Clock.qml"), path.join("Weather", "Weather.qml")]) {
+        const text = fs.readFileSync(path.join(examples, file), "utf8").replace(/\r\n/g, "\n").trimEnd()
+        assert.ok(guide.includes("```qml\n" + text + "\n```"), `DEVELOPERS.md doesn't show ${file} as it is`)
+    }
+})

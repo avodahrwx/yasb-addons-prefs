@@ -12,9 +12,11 @@ import "prefs-logic.js" as Logic
 // Prefs: a small panel of settings for the whole config, such as the theme's flavor, accent and bar border. The config
 // keeps them in one file, <config id>.json in Prefs' data folder, %LOCALAPPDATA%\YASB\data\avodahrwx.prefs, with a
 // section for each addon. The entries are the author's list in a settings copy, then those the theme, layout and
-// widgets on the bars offer through their prefsItems. Prefs hands each addon on its bar its section, in the addon's prefsValues, when the bar starts and
-// after each Apply; an addon that reads the file itself gets its prefsReload() called instead. An addon with
-// neither takes a change when YASB next loads it, which the Reload YASB button does. Closing the panel with changes
+// widgets on the bars offer through their prefsItems. Prefs hands each addon on its bar its section, in the addon's
+// prefsValues, when the bar starts and after each Apply; an addon that reads the file itself gets its prefsReload()
+// called instead. An addon that keeps its own settings shows them in its prefsValues and gets its changes through its
+// prefsSave(), and has no section in the file. An addon with none of these takes a change when YASB next loads it,
+// which the Reload YASB button does. Closing the panel with changes
 // not applied asks whether to apply or discard them. DEVELOPERS.md has the details.
 Item {
     id: root
@@ -105,9 +107,11 @@ Item {
 
     readonly property string edge: bar.edge
     readonly property bool shown: true
-    // The entries the addons on the bars offer, as { addon, title, items }, gathered when the panel opens
+    // What the addons on the bars offer, as { addon, title, items, owner, values }, gathered when the panel opens
     property var offers: []
     readonly property var gathered: Logic.gatherItems(settings.items, settings.gather ? offers : [])
+    // The values of the addons that keep their own settings, by addon: { ok, values, error }
+    readonly property var owned: Logic.ownedSections(offers)
     readonly property var checkResult: Logic.checkEntries(gathered.items, gathered.names)
     readonly property var entries: checkResult.entries
     // The problems already in the log, so gathering again doesn't repeat them
@@ -157,18 +161,37 @@ Item {
         return found
     }
 
-    // What the addons on this bar offer for the panel
+    function keepsOwnSettings(addon: var): bool {
+        return typeof addon.prefsSave === "function"
+    }
+
+    // What the addons on this bar offer for the panel. An addon that keeps its own settings offers a copy of its values
+    // too, even without entries of its own, so the author's entries for it show them
     function offersOnBar(): var {
-        return addonsOnBar().filter(addon => Array.isArray(addon.prefsItems)).map(addon => ({
+        return addonsOnBar().filter(addon => Array.isArray(addon.prefsItems) || keepsOwnSettings(addon)).map(addon => ({
             addon: addon.prefsId,
             title: typeof addon.prefsTitle === "string" ? addon.prefsTitle : "",
-            items: addon.prefsItems,
+            items: Array.isArray(addon.prefsItems) ? addon.prefsItems : [],
+            owner: keepsOwnSettings(addon),
+            values: keepsOwnSettings(addon) ? copyOf(addon.prefsValues) : undefined,
         }))
     }
 
-    // The offers from every bar with a copy of the widget
+    // A plain copy of an object, so a later change in the addon doesn't change what the panel holds
+    function copyOf(value: var): var {
+        return value !== null && typeof value === "object" && !Array.isArray(value) ? Object.assign({}, value) : value
+    }
+
+    // The offers from every bar with a copy of the widget. They're gathered even when the panel shows only the
+    // author's entries, since the addons that keep their own settings bring their values with them
     function gatherOffers() {
-        offers = settings.gather ? PrefsBus.gather() : []
+        offers = PrefsBus.gather()
+    }
+
+    // An addon's title for messages: its prefsTitle, or its id
+    function titleOf(addon: string): string {
+        const offer = offers.find(offer => offer.addon === addon && offer.title !== "")
+        return offer ? offer.title : addon
     }
 
     // The settings file's text and whether it exists. An existing file that can't be read has no text
@@ -177,35 +200,38 @@ Item {
         return { exists: exists, text: exists ? FileStore.read(settings.settingsFile) : "" }
     }
 
-    // Reads the settings file, and notes in the footer when it, or a section an entry needs, is broken
+    // Reads the settings file, and notes in the footer when it, a section an entry needs, or the values of an addon
+    // that keeps its own settings, are broken
     function readFile() {
         const read = readText()
         file = Logic.parseSettings(read.text, read.exists)
         const broken = []
-        if (!file.ok) {
+        if (!file.ok)
             broken.push(qsTr("%1 %2: fix or delete it").arg(fileName).arg(file.error))
-        } else {
-            const checked = {}
-            for (const entry of entries) {
-                if (entry.addon in checked)
-                    continue
-                checked[entry.addon] = true
-                const section = Logic.sectionOf(file, entry.addon)
-                if (!section.ok)
-                    broken.push(qsTr("%1 %2: fix or delete it").arg(fileName).arg(section.error))
+        const checked = {}
+        for (const entry of entries) {
+            if (entry.addon in checked)
+                continue
+            checked[entry.addon] = true
+            const source = Logic.sourceOf(file, owned, entry.addon)
+            if (entry.addon in owned) {
+                if (!source.ok)
+                    broken.push(qsTr("%1's settings can't be read").arg(titleOf(entry.addon)))
+            } else if (file.ok && !source.ok) {
+                broken.push(qsTr("%1 %2: fix or delete it").arg(fileName).arg(source.error))
             }
         }
         message = broken.join("\n")
     }
 
     function editable(entry: var): bool {
-        return Logic.sectionOf(file, entry.addon).ok
+        return Logic.sourceOf(file, owned, entry.addon).ok
     }
 
-    // The value in the file, or the default
+    // The value in the file, or in the addon's own settings, or the default
     function savedValue(entry: var): var {
-        const section = Logic.sectionOf(file, entry.addon)
-        return section.ok ? Logic.valueFor(entry, section.values) : entry.default
+        const source = Logic.sourceOf(file, owned, entry.addon)
+        return source.ok ? Logic.valueFor(entry, source.values) : entry.default
     }
 
     // The value the panel shows: a pending change, or the saved value
@@ -238,42 +264,88 @@ Item {
         asking = false
     }
 
-    // Saves the pending changes and has every bar read them. False when the file couldn't be saved; the changes stay
-    // pending
+    // Saves the pending changes: an addon that keeps its own settings through its prefsSave(), the rest in the file.
+    // Then has every bar read them. False when something couldn't be saved; those changes stay pending, and the rest
+    // are saved
     function apply(): bool {
         const bySection = Logic.changesBySection(entries, pending)
-        const sections = Object.keys(bySection)
-        if (sections.length === 0)
+        if (Object.keys(bySection).length === 0)
             return true
-        const read = readText()
-        const merged = Logic.mergeSettings(read.text, read.exists, bySection)
-        let problem = ""
-        if (!merged.ok)
-            problem = qsTr("%1 %2: fix or delete it").arg(fileName).arg(merged.error)
-        else if (!FileStore.write(settings.settingsFile, merged.text))
-            problem = qsTr("Couldn't save %1").arg(fileName)
-        readFile()
-        asking = false
-        if (problem !== "") {
-            message = problem
-            return false
+        const split = Logic.splitChanges(bySection, owned)
+        const problems = []
+        const failed = []
+        const saved = []
+
+        const fileSections = Object.keys(split.file)
+        if (fileSections.length > 0) {
+            const read = readText()
+            const merged = Logic.mergeSettings(read.text, read.exists, split.file)
+            if (!merged.ok)
+                problems.push(qsTr("%1 %2: fix or delete it").arg(fileName).arg(merged.error))
+            else if (!FileStore.write(settings.settingsFile, merged.text))
+                problems.push(qsTr("Couldn't save %1").arg(fileName))
+            if (problems.length > 0)
+                failed.push(...fileSections)
+            else
+                saved.push(...fileSections)
         }
-        pending = ({})
+        for (const addon in split.owned) {
+            if (PrefsBus.save(addon, split.owned[addon])) {
+                saved.push(addon)
+            } else {
+                failed.push(addon)
+                problems.push(qsTr("Couldn't save %1's settings").arg(titleOf(addon)))
+            }
+        }
+
+        const next = {}
+        for (const entry of entries) {
+            if (entry.id in pending && failed.indexOf(entry.addon) >= 0)
+                next[entry.id] = pending[entry.id]
+        }
+        pending = next
+        asking = false
+        // The bars hand out the values from the file as it is now saved
+        readFile()
         let covered = []
         applying = true
         try {
-            covered = PrefsBus.announce(sections)
+            covered = saved.length > 0 ? PrefsBus.announce(saved) : []
         } finally {
             applying = false
         }
-        if (Logic.uncovered(sections, covered).length > 0)
+        if (Logic.uncovered(saved, covered).length > 0)
             reloadNeeded = true
-        // An addon's entries can follow its settings, such as swatches in the flavor now in use
+        // The addons' values and entries can follow what was saved, such as swatches in the flavor now in use. Read
+        // again, so the footer checks the values the addons now hold
         gatherOffers()
+        readFile()
+        if (problems.length > 0) {
+            message = [message, ...problems].filter(line => line !== "").join("\n")
+            return false
+        }
         return true
     }
 
-    // The addons on this bar whose sections were saved read them again
+    // Has the addon on this bar that keeps its own settings save these changes, when this bar holds it and no other
+    // copy got there first
+    function saveOnBar(addonId: string, changes: var) {
+        if (PrefsBus.saveFound)
+            return
+        const addon = addonsOnBar().find(addon => addon.prefsId === addonId && keepsOwnSettings(addon))
+        if (!addon)
+            return
+        let done = false
+        try {
+            done = addon.prefsSave(Object.assign({}, changes)) === true
+        } catch (error) {
+            console.warn(`Prefs: ${addonId}'s prefsSave() failed: ${error}`)
+        }
+        PrefsBus.reportSave(done)
+    }
+
+    // The addons on this bar whose sections were saved read them again. An addon that keeps its own settings already
+    // has them
     function reloadBar(sections: var) {
         for (const addon of addonsOnBar()) {
             if (sections.indexOf(addon.prefsId) >= 0 && deliver(addon))
@@ -281,10 +353,12 @@ Item {
         }
     }
 
-    // Gives an addon its section of the file. One that reads the file itself reads it again, through its
-    // prefsReload(); any other with a prefsValues property gets the section's values there. False for an addon
-    // that has neither
+    // Gives an addon its section of the file. One that keeps its own settings saved them itself, and one that reads the
+    // file itself reads it again, through its prefsReload(); any other with a prefsValues property gets the section's
+    // values there. False for an addon that has none of these
     function deliver(addon: var): bool {
+        if (keepsOwnSettings(addon))
+            return true
         if (typeof addon.prefsReload === "function") {
             addon.prefsReload()
             return true
@@ -304,7 +378,7 @@ Item {
     function deliverAll() {
         readFile()
         for (const addon of addonsOnBar()) {
-            if (typeof addon.prefsReload !== "function")
+            if (typeof addon.prefsReload !== "function" && !keepsOwnSettings(addon))
                 deliver(addon)
         }
     }
@@ -390,12 +464,15 @@ Item {
             // A panel open on another screen shows the saved values
             // The copy that applied already read the file
             if (panel.visible && !root.applying) {
-                root.readFile()
                 root.gatherOffers()
+                root.readFile()
             }
         }
         function onGathering() {
             PrefsBus.contribute(root.offersOnBar())
+        }
+        function onSaving(addon: string, changes: var) {
+            root.saveOnBar(addon, changes)
         }
     }
 

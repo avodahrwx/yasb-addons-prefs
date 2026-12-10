@@ -4,18 +4,20 @@ import QtQuick
 import Yasb
 import Yasb.Themes
 
-// A theme ready for Prefs, with two settings: its accent and its corners. It reads them from its section,
-// "john.ocean", of the config's settings file, and offers them to the Prefs panel
 Theme {
     id: ocean
 
-    property string accent: setting("accent", "teal")
-    property real radius: setting("radius", 8)
-
     // The name of this theme's section in the config's settings file
     readonly property string prefsId: "john.ocean"
-    // This theme's settings: read when the theme loads, and again by prefsReload()
-    property var prefsValues: readSettings()
+    // Reads that section, with or without Prefs on the bar. PrefsReader.qml is copied into this theme's folder
+    readonly property PrefsReader stored: PrefsReader {
+        addon: ocean.prefsId
+    }
+    readonly property var prefsValues: stored.values
+
+    // The file may have been edited by hand, so anything unexpected is the default
+    property string accent: prefsValues.accent === "blue" ? "blue" : "teal"
+    property real radius: typeof prefsValues.radius === "number" ? prefsValues.radius : 8
 
     // The settings as the Prefs panel shows them, under this title
     readonly property string prefsTitle: "Ocean"
@@ -26,41 +28,9 @@ Theme {
         { label: qsTr("Corners"), key: "radius", type: "number", min: 0, max: 16, step: 2, unit: "px", default: 8 },
     ]
 
-    // This theme's section of the config's settings file, <config id>.json in Prefs' data folder. The config id is
-    // the id in the config folder's manifest.json, or "config" without one. No file, no section or a broken file is no
-    // settings
-    function readSettings(): var {
-        let configId = "config"
-        if (FileStore.exists("manifest.json")) {
-            try {
-                const manifest = JSON.parse(FileStore.read("manifest.json"))
-                if (typeof manifest?.id === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(manifest.id))
-                    configId = manifest.id
-            } catch (error) {
-                // A broken manifest leaves the config id as "config"
-            }
-        }
-        const file = "%LOCALAPPDATA%\\YASB\\data\\avodahrwx.prefs\\" + configId + ".json"
-        if (!FileStore.exists(file))
-            return {}
-        try {
-            const section = JSON.parse(FileStore.read(file))?.[prefsId]
-            return section !== null && typeof section === "object" && !Array.isArray(section) ? section : {}
-        } catch (error) {
-            console.warn(`Ocean: ${file} isn't valid JSON, so the defaults are used: ${error}`)
-            return {}
-        }
-    }
-
     // Prefs calls this after it saves the file
     function prefsReload() {
-        prefsValues = readSettings()
-    }
-
-    // A setting from the section, or the default when it isn't set or has a value of another type
-    function setting(name: string, fallback: var): var {
-        const value = prefsValues[name]
-        return typeof value === typeof fallback ? value : fallback
+        stored.reload()
     }
 
     colors {

@@ -257,3 +257,46 @@ test("open sections: saved state wins; otherwise only the first section with not
     assert.equal(logic.sectionOpen({ Bar: true }, "Bar", false), true)
     assert.equal(logic.sectionOpen({ Theme: true }, "Bar", true), true)
 })
+
+test("owned sections: an offer with owner true brings its addon's values; others and repeats are left out", () => {
+    const owned = logic.ownedSections([
+        { addon: "john.weather", owner: true, values: { units: "imperial" }, items: [] },
+        { addon: "john.weather", owner: true, values: { units: "metric" }, items: [] },
+        { addon: "john.ocean", items: [] },
+        { addon: "john.clock", owner: false, values: { seconds: true } },
+        null,
+    ])
+    assert.deepEqual(owned, { "john.weather": { ok: true, values: { units: "imperial" }, error: "" } })
+})
+
+test("owned sections: values that aren't an object can't be read", () => {
+    for (const values of [undefined, null, "text", [1], 3]) {
+        const owned = logic.ownedSections([{ addon: "john.weather", owner: true, values }])
+        assert.deepEqual(owned["john.weather"], { ok: false, values: {}, error: "can't be read" })
+    }
+})
+
+test("source: an addon that keeps its own settings is read from them, any other from its section of the file", () => {
+    const file = logic.parseSettings('{ "john.weather": { "units": "metric" }, "john.ocean": { "accent": "blue" } }')
+    const owned = logic.ownedSections([{ addon: "john.weather", owner: true, values: { units: "imperial" } }])
+    assert.deepEqual(logic.sourceOf(file, owned, "john.weather").values, { units: "imperial" })
+    assert.deepEqual(logic.sourceOf(file, owned, "john.ocean").values, { accent: "blue" })
+    // A broken settings file doesn't stop an addon that keeps its own settings
+    const broken = logic.parseSettings("{ not json", true)
+    assert.equal(logic.sourceOf(broken, owned, "john.weather").ok, true)
+    assert.equal(logic.sourceOf(broken, owned, "john.ocean").ok, false)
+})
+
+test("split: changes for an addon that keeps its own settings go to it, as plain keys; the rest to the file", () => {
+    const rows = [entry(border), entry(flavor), entry(corners)]
+    const weather = entry({ label: "Units", addon: "john.weather", key: "units", type: "choice", default: "metric",
+        choices: ["metric", "imperial"] })
+    const pending = { [rows[0].id]: "none", [weather.id]: "metric" }
+    const bySection = logic.changesBySection([...rows, weather], pending)
+    const owned = logic.ownedSections([{ addon: "john.weather", owner: true, values: { units: "imperial" } }])
+    const split = logic.splitChanges(bySection, owned)
+    assert.deepEqual(split.owned, { "john.weather": { units: "metric" } })
+    assert.deepEqual(Object.keys(split.file), [addon])
+    assert.deepEqual(split.file[addon].changes, { barBorder: "none" })
+    assert.deepEqual(logic.splitChanges(bySection, {}).owned, {})
+})

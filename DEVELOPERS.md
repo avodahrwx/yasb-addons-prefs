@@ -40,8 +40,9 @@ when a file changes. Changing a setting still means writing QML.
 
 ## Where Prefs fits
 
-Prefs uses the third layer. It keeps the settings of a whole config in one file in its own data folder, edits that
-file from a panel on the bar, and hands each addon its values:
+Prefs uses the third layer. It keeps the settings of a whole config in one file in its own data folder, and edits
+them from a panel on the bar. An addon that already keeps its own settings can stay with them: Prefs then only edits
+them, through the addon.
 
 ```mermaid
 sequenceDiagram
@@ -49,18 +50,21 @@ sequenceDiagram
     participant File as Settings file
     participant Prefs as Prefs, on each bar
     participant Addon as Your addon
-    Note over File,Addon: When a bar starts
-    Prefs->>File: read
-    Prefs->>Addon: prefsValues = its section
     Note over File,Addon: When the user opens the panel
-    Prefs->>Addon: collect prefsItems
+    Prefs->>Addon: collect prefsItems, and prefsValues<br>when it keeps its own settings
+    Prefs->>File: read the rest
     User->>Prefs: change settings, click Apply
-    Prefs->>File: write
-    Prefs->>Addon: prefsValues = its new section,<br>or call prefsReload()
+    alt Your addon keeps its own settings
+        Prefs->>Addon: prefsSave(changes)
+    else Prefs' file holds them
+        Prefs->>File: write
+        Prefs->>Addon: prefsReload(), or set prefsValues
+    end
 ```
 
-Your addon never imports Prefs. It declares a few properties, and Prefs finds them on the bar. On a bar without
-Prefs, your addon still loads, on its defaults.
+Your addon never imports Prefs. It declares a few properties, and Prefs finds them on the bar. Whether it keeps the
+user's settings on a bar without Prefs depends on how it gets them, as
+[Support Prefs in your addon](#support-prefs-in-your-addon) shows.
 
 The layers below still work. When a setting is a property a wrapper can set, as in the Ocean theme below, a value
 set in QML replaces the binding to the file, so the wrapper wins.
@@ -86,31 +90,193 @@ It holds one section per addon, named after the addon's id, with only the values
 - Just before it writes, Prefs reads the file again, so a change made by hand in the meantime stays.
 - Prefs never writes over a file that isn't one JSON object. The panel greys out the entries until the file is fixed
   or deleted. If only one section is broken, only that addon's entries are greyed out.
+- An addon that keeps its own settings has no section here. Prefs leaves an old one alone.
 
 To edit the file by hand, keep it one JSON object, save and close it, and run `yasbc reload`. Which panel sections
 are open is kept in `sections.json` beside it.
 
 ## Support Prefs in your addon
 
-Add these properties to your addon's root: the root item of a widget, the `Theme` of a theme, or the root of a
-layout.
+Every addon that supports Prefs declares these on its root: the root item of a widget, the `Theme` of a theme, or the
+root of a layout.
 
 | Property | Required | Purpose |
 | --- | --- | --- |
 | `readonly property string prefsId` | Yes | Your addon's id, such as `john.weather`. It names your section. |
-| `property var prefsValues: ({})` | Yes | Your section's values. Prefs sets it, so it can't be read-only. |
+| `prefsValues` | Yes | Your settings' values, as one object. How it's declared depends on the way you choose below. |
 | `readonly property var prefsItems` | To appear in the panel | Your [entries](#entries), without an `addon` field. |
 | `readonly property string prefsTitle` | No | The heading above your entries. Defaults to `prefsId`. |
 
-Then bind each setting to its value in `prefsValues`. The file can be edited by hand, so treat anything you don't
-expect as the default:
+Then choose how your addon gets its values:
+
+| Way | You add | The values live in | On a bar without Prefs |
+| --- | --- | --- | --- |
+| [Read them with PrefsReader](#read-them-with-prefsreader) | `PrefsReader.qml` and `prefsReload()` | Prefs' file | Your addon keeps them |
+| [Keep your own settings](#keep-your-own-settings) | `prefsSave(changes)` | Your own storage | Your addon keeps them |
+| [Let Prefs hand them over](#let-prefs-hand-them-over) | Nothing more | Prefs' file | Your addon uses its defaults |
+
+Use PrefsReader, unless your addon already keeps its settings somewhere. Prefs checks for `prefsSave()`, then
+`prefsReload()`, then a writable `prefsValues`, and treats your addon the first way it finds.
+
+### Read them with PrefsReader
+
+[`PrefsReader.qml`](PrefsReader.qml) reads your section of Prefs' file. Copy it into your addon's folder and use it by
+name. If the folder has a `qmldir`, add `PrefsReader 1.0 PrefsReader.qml` to it. It doesn't need Prefs installed, so
+your addon keeps the user's settings on a bar without Prefs, or after they remove it.
+
+The following theme reads its accent and corner size through it:
 
 ```qml
-readonly property string units: prefsValues.units === "imperial" ? "imperial" : "metric"
-readonly property real radius: typeof prefsValues.radius === "number" ? prefsValues.radius : 8
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Yasb
+import Yasb.Themes
+
+Theme {
+    id: ocean
+
+    // The name of this theme's section in the config's settings file
+    readonly property string prefsId: "john.ocean"
+    // Reads that section, with or without Prefs on the bar. PrefsReader.qml is copied into this theme's folder
+    readonly property PrefsReader stored: PrefsReader {
+        addon: ocean.prefsId
+    }
+    readonly property var prefsValues: stored.values
+
+    // The file may have been edited by hand, so anything unexpected is the default
+    property string accent: prefsValues.accent === "blue" ? "blue" : "teal"
+    property real radius: typeof prefsValues.radius === "number" ? prefsValues.radius : 8
+
+    // The settings as the Prefs panel shows them, under this title
+    readonly property string prefsTitle: "Ocean"
+    readonly property var prefsItems: [
+        { label: qsTr("Accent"), key: "accent", type: "choice", default: "teal",
+          choices: [{ value: "teal", label: qsTr("Teal"), color: "#2aa198" },
+                    { value: "blue", label: qsTr("Blue"), color: "#4a90d9" }] },
+        { label: qsTr("Corners"), key: "radius", type: "number", min: 0, max: 16, step: 2, unit: "px", default: 8 },
+    ]
+
+    // Prefs calls this after it saves the file
+    function prefsReload() {
+        stored.reload()
+    }
+
+    colors {
+        accent: ocean.accent === "blue" ? "#4a90d9" : "#2aa198"
+    }
+
+    popup {
+        radius: ocean.radius
+    }
+
+    menu {
+        radius: ocean.radius
+    }
+}
 ```
 
-The following widget shows the temperature in the units the user picks:
+- `prefsValues` is `stored.values`: your section, or `{}` when the file, the section or its JSON is missing or
+  broken. `stored.ok` is false for a broken one.
+- After each **Apply**, Prefs calls `prefsReload()`, which reads the file again. A hand edit shows after
+  `yasbc reload`, since YASB can't tell your addon the file changed.
+- The comment at the top of `PrefsReader.qml` has a version number. Copy a newer one when it comes out; your own code
+  stays the same.
+
+### Keep your own settings
+
+If your addon already saves its settings, keep them where they are, and let the panel edit them. Your `prefsValues`
+shows your current values, and Prefs calls `prefsSave()` with the user's changes on **Apply**.
+
+The following widget keeps its settings in a file in its data folder:
+
+```qml
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls
+import Yasb
+import Yasb.Bar
+import Yasb.Common
+
+Item {
+    id: root
+
+    required property BarBase bar
+
+    // This widget keeps its own settings, in its data folder: %LOCALAPPDATA%\YASB\data\john.clock\settings.json
+    readonly property DataFolder dataFolder: DataFolder {}
+    readonly property string settingsFile: dataFolder.file("settings.json")
+    // The file's values, read when the widget loads and kept up to date by prefsSave(). null when the file is broken,
+    // so nothing writes over it
+    property var stored: read()
+
+    // Anything unexpected in the file is the default
+    readonly property bool seconds: stored?.seconds === true
+    readonly property string format: stored?.format === "12h" ? "12h" : "24h"
+
+    // The settings as the Prefs panel shows them, under this title
+    readonly property string prefsId: "john.clock"
+    readonly property string prefsTitle: "Clock"
+    readonly property var prefsItems: [
+        { label: qsTr("Seconds"), key: "seconds", type: "toggle", default: false },
+        { label: qsTr("Format"), key: "format", type: "choice", default: "24h",
+          choices: [{ value: "24h", label: qsTr("24-hour") }, { value: "12h", label: qsTr("12-hour") }] },
+    ]
+    // The values the panel shows: this widget's own
+    readonly property var prefsValues: stored
+
+    // Prefs calls this on Apply with the keys the user changed. True once they're saved
+    function prefsSave(changes: var): bool {
+        if (stored === null)
+            return false
+        const next = Object.assign({}, stored, changes)
+        if (!FileStore.write(settingsFile, JSON.stringify(next, null, 2) + "\n"))
+            return false
+        stored = next
+        return true
+    }
+
+    function read(): var {
+        if (!FileStore.exists(settingsFile))
+            return {}
+        try {
+            const values = JSON.parse(FileStore.read(settingsFile))
+            return values !== null && typeof values === "object" && !Array.isArray(values) ? values : null
+        } catch (error) {
+            console.warn(`Clock: ${settingsFile} isn't valid JSON: ${error}`)
+            return null
+        }
+    }
+
+    implicitWidth: label.implicitWidth
+    implicitHeight: label.implicitHeight
+
+    Label {
+        id: label
+
+        anchors.verticalCenter: parent.verticalCenter
+        text: root.format === "12h" ? (root.seconds ? "9:41:07 PM" : "9:41 PM") : (root.seconds ? "21:41:07" : "21:41")
+    }
+}
+```
+
+- **Only the changed keys arrive,** so a change your addon made since the panel opened isn't overwritten. **Reset to
+  defaults** sends each default as an ordinary value.
+- **Return true once the changes are saved,** and `prefsValues` shows them. On false, or an error, the changes stay
+  pending and the panel says `Couldn't save Clock's settings`. Other addons' changes are saved as usual.
+- **`prefsSave()` is your change signal.** It runs during **Apply**, so your addon changes at once.
+- **If `prefsValues` isn't an object,** the panel greys out your entries and says your settings can't be read. The
+  example does that for a broken file, so nothing writes over it.
+- **On several bars,** Prefs calls `prefsSave()` on one copy of your addon. Update the others yourself, for example
+  through a `pragma Singleton` file that holds your settings for every bar.
+- **Your storage can be anything:** nested JSON, another format, or several files. The entries' keys are only names
+  that your `prefsSave()` maps onto it.
+
+### Let Prefs hand them over
+
+The shortest way: declare a writable `prefsValues`, and Prefs sets it when the bar starts and after each **Apply**.
+The catch is in the table above: on a bar without Prefs, your addon runs on its defaults.
 
 ```qml
 pragma ComponentBehavior: Bound
@@ -119,6 +285,8 @@ import QtQuick
 import QtQuick.Controls
 import Yasb.Bar
 
+// A widget ready for Prefs, with one setting: the units it shows the temperature in. Prefs hands it its section,
+// "john.weather", of the config's settings file, and shows the entry it offers
 Item {
     id: root
 
@@ -150,120 +318,38 @@ Item {
 }
 ```
 
-Keep these in mind:
+### Keep in mind
 
+- **Check every value.** The file can be edited by hand, so treat anything you don't expect as the default.
 - **Give each entry the same `default` your code uses.** If they differ, the panel shows one value while the bar uses
   the other.
-- **Use bindings, or `onPrefsValuesChanged`.** Prefs hands over the values just after the bar is built, before it
-  appears. Code in `Component.onCompleted` still sees the defaults.
-- **Don't change `prefsValues` yourself.** Prefs replaces the whole object, and never saves what you put in it.
+- **Use bindings, or `onPrefsValuesChanged`.** Values handed over by Prefs arrive just after the bar is built, before
+  it appears, so code in `Component.onCompleted` still sees the defaults.
+- **Don't change a `prefsValues` that Prefs hands over.** Prefs replaces the whole object, and never saves what you
+  put in it.
 - **`prefsItems` can follow your settings.** It's an ordinary binding, and Prefs reads it each time the panel opens.
   A theme can color its accent swatches from the palette in use, for example.
-- **An addon on several bars** offers its entries once, and every copy of it gets the same section.
+- **An addon on several bars** offers its entries once.
 
 To check your work, put your addon and Prefs on a bar and run `yasbc reload`. Your entries appear in the panel, and
-after **Apply** your addon changes at once and the file has your section.
+after **Apply** your addon changes at once.
 
-### Read the file yourself
+All three examples are complete files in `.tests/examples`, where the tests compile them and run them with Prefs.
 
-With `prefsValues` alone, your addon depends on the Prefs widget to hand it its values. On a bar where the user
-hasn't put Prefs, or after they take it off their bars, your addon runs on its defaults, even though the settings file
-still holds what they chose.
+### Change how your addon stores its settings
 
-If your settings should apply wherever your addon runs, read the file yourself:
+You can change ways at any time without losing your users' settings:
 
-1. Read your section when your addon loads, and keep it in `prefsValues`.
-2. Add a `prefsReload()` function that reads it again.
-
-Prefs sees the function and changes how it treats your addon. It doesn't hand over values when the bar starts,
-since your addon has already read them, and after each **Apply** it calls `prefsReload()` instead of setting
-`prefsValues`. The panel works the same either way.
-
-The following theme does this. Copy `readSettings()`, `prefsReload()` and `setting()` as they are, and change only
-the name in the warning:
-
-```qml
-pragma ComponentBehavior: Bound
-
-import QtQuick
-import Yasb
-import Yasb.Themes
-
-Theme {
-    id: ocean
-
-    property string accent: setting("accent", "teal")
-    property real radius: setting("radius", 8)
-
-    // The name of this theme's section in the config's settings file
-    readonly property string prefsId: "john.ocean"
-    // This theme's settings: read when the theme loads, and again by prefsReload()
-    property var prefsValues: readSettings()
-
-    // The settings as the Prefs panel shows them, under this title
-    readonly property string prefsTitle: "Ocean"
-    readonly property var prefsItems: [
-        { label: qsTr("Accent"), key: "accent", type: "choice", default: "teal",
-          choices: [{ value: "teal", label: qsTr("Teal"), color: "#2aa198" },
-                    { value: "blue", label: qsTr("Blue"), color: "#4a90d9" }] },
-        { label: qsTr("Corners"), key: "radius", type: "number", min: 0, max: 16, step: 2, unit: "px", default: 8 },
-    ]
-
-    // This theme's section of the config's settings file, <config id>.json in Prefs' data folder. The config id is
-    // the id in the config folder's manifest.json, or "config" without one. No file, no section or a broken file is no
-    // settings
-    function readSettings(): var {
-        let configId = "config"
-        if (FileStore.exists("manifest.json")) {
-            try {
-                const manifest = JSON.parse(FileStore.read("manifest.json"))
-                if (typeof manifest?.id === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(manifest.id))
-                    configId = manifest.id
-            } catch (error) {
-                // A broken manifest leaves the config id as "config"
-            }
-        }
-        const file = "%LOCALAPPDATA%\\YASB\\data\\avodahrwx.prefs\\" + configId + ".json"
-        if (!FileStore.exists(file))
-            return {}
-        try {
-            const section = JSON.parse(FileStore.read(file))?.[prefsId]
-            return section !== null && typeof section === "object" && !Array.isArray(section) ? section : {}
-        } catch (error) {
-            console.warn(`Ocean: ${file} isn't valid JSON, so the defaults are used: ${error}`)
-            return {}
-        }
-    }
-
-    // Prefs calls this after it saves the file
-    function prefsReload() {
-        prefsValues = readSettings()
-    }
-
-    // A setting from the section, or the default when it isn't set or has a value of another type
-    function setting(name: string, fallback: var): var {
-        const value = prefsValues[name]
-        return typeof value === typeof fallback ? value : fallback
-    }
-
-    colors {
-        accent: ocean.accent === "blue" ? "#4a90d9" : "#2aa198"
-    }
-
-    popup {
-        radius: ocean.radius
-    }
-
-    menu {
-        radius: ocean.radius
-    }
-}
-```
-
-`FileStore` reads a relative path, here `manifest.json`, from the config folder. A hand edit still shows only after
-`yasbc reload`, since YASB can't tell the theme the file changed.
-
-Both examples are complete files in `.tests/examples`, where the tests compile and run them.
+- **You keep your own settings and want Prefs.** Add `prefsId`, `prefsItems`, a `prefsValues` that shows your
+  storage, and `prefsSave()`. No settings move.
+- **You read Prefs' file and want to drop Prefs.** Keep `PrefsReader`, and remove `prefsItems`. Your users keep the
+  settings they chose.
+- **Prefs hands you the values and you want to drop Prefs.** Switch to `PrefsReader` first, then drop Prefs as above.
+- **You read Prefs' file and want your own storage.** When your own file doesn't exist yet, copy `stored.values` into
+  it once, then switch to `prefsSave()`. Prefs leaves your old section alone.
+- **You keep your own settings and want Prefs' file instead.** Read your old file as a fallback until the user has
+  saved once, such as `stored.values.units ?? old.units ?? "metric"`.
+- **A whole config with its own settings file.** Its theme or layout uses `prefsSave()`, like any addon.
 
 ## Entries
 
