@@ -4,14 +4,17 @@ Prefs is a widget for the [YASB](https://github.com/amnweb/yasb) 3 status bar on
 that opens one short panel for the settings of your whole config: your theme's colors, your bar's border, your
 widgets' options. You change them in one place, without editing files or knowing which addon a setting belongs to.
 
-**Prefs needs other addons to work with.** It shows only the settings of addons that support it, such as those
-listed under [Addons that support Prefs](#addons-that-support-prefs). On its own, the panel opens and says **No
-settings to show**.
+> [!NOTE]
+> Prefs needs other addons to work with. It shows only the settings of addons that support it, such as those listed
+> under [Addons that support Prefs](#addons-that-support-prefs). On its own, the panel opens and says **No settings
+> to show**.
+
+> [!TIP]
+> Do you make themes, layouts, widgets or configs? [Prefs for developers](DEVELOPERS.md) shows how to put your
+> addon's settings in the panel, and the [Prefs skill](DEVELOPERS.md#using-an-ai-coding-agent) teaches your AI
+> coding agent to do it.
 
 ![The Prefs panel open from its button at the right end of the bar, titled Catelier: a theme's Colors section with a flavor dropdown, dark flavor buttons, accent color swatches and translucency buttons, a Bar section with a corners slider, density and border buttons, and closed sections for Tasks and Displays, above Reset to defaults and Apply](.github/media/prefs-preview.png)
-
-Do you make themes, layouts, widgets or configs? To show your addon's settings in the panel, see
-[Prefs for developers](DEVELOPERS.md).
 
 ## What Prefs does
 

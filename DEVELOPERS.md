@@ -5,6 +5,25 @@ people who share a whole config. It starts with how YASB 3 keeps settings, shows
 what you need to support Prefs in an addon or ship it in a config. For installing and using Prefs, see the
 [README](README.md).
 
+## Using an AI coding agent
+
+If you build your bar with an AI coding agent and amnweb's [`yasb` skill](https://github.com/amnweb/yasb-skills),
+add the Prefs skill too. It teaches the agent what this guide covers: which way to take part, which settings are
+worth offering, and how each shows in the panel. The `yasb` skill still covers the widget, theme or layout itself.
+
+In Claude Code:
+
+```
+/plugin marketplace add avodahrwx/yasb-addons-prefs
+/plugin install prefs@yasb-addons-prefs
+```
+
+For another agent, copy the [`.plugins/prefs/skills/yasb-prefs`](.plugins/prefs/skills/yasb-prefs) folder into its
+skills folder, next to the `yasb` skill, such as `%USERPROFILE%\.agents\skills\yasb-prefs` for Codex, Gemini CLI
+and GitHub Copilot CLI. The `yasb` skill's README lists the folder for each agent.
+
+Then ask for it, for example "let me change this widget's units and update interval from Prefs".
+
 ## How YASB 3 keeps settings
 
 YASB 3 has no settings file of its own. A setting lives in one of three places, each further from the code than the

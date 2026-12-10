@@ -1,0 +1,13 @@
+{
+  "name": "prefs",
+  "version": "1.0.0",
+  "description": "Add Prefs support to YASB 3 widgets, themes, layouts and configs",
+  "author": {
+    "name": "avodahrwx",
+    "url": "https://github.com/avodahrwx"
+  },
+  "homepage": "https://github.com/avodahrwx/yasb-addons-prefs",
+  "repository": "https://github.com/avodahrwx/yasb-addons-prefs",
+  "license": "MIT",
+  "keywords": ["yasb", "prefs", "settings", "qml", "windows", "status-bar"]
+}

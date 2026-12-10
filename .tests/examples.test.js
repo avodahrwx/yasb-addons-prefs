@@ -122,3 +122,12 @@ test("DEVELOPERS.md shows the examples as they are in .tests/examples", () => {
         assert.ok(guide.includes("```qml\n" + text + "\n```"), `DEVELOPERS.md doesn't show ${file} as it is`)
     }
 })
+
+test("the skill's assets are copies of the repository's PrefsReader.qml and the Clock example", () => {
+    const assets = path.join(repo, ".plugins", "prefs", "skills", "yasb-prefs", "assets")
+    const same = (copy, original) => fs.readFileSync(copy).equals(fs.readFileSync(original))
+    assert.ok(same(path.join(assets, "PrefsReader.qml"), path.join(repo, "PrefsReader.qml")),
+        "copy PrefsReader.qml into the skill's assets")
+    assert.ok(same(path.join(assets, "OwnSettings.qml"), path.join(examples, "Clock", "Clock.qml")),
+        "copy .tests/examples/Clock/Clock.qml into the skill's assets as OwnSettings.qml")
+})

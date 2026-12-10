@@ -1,0 +1,15 @@
+{
+  "name": "yasb-addons-prefs",
+  "description": "An Agent Skill for adding Prefs support to YASB 3 widgets, themes, layouts and configs",
+  "owner": {
+    "name": "avodahrwx",
+    "url": "https://github.com/avodahrwx"
+  },
+  "plugins": [
+    {
+      "name": "prefs",
+      "source": "./.plugins/prefs",
+      "description": "Add Prefs support to YASB 3 widgets, themes, layouts and configs"
+    }
+  ]
+}
