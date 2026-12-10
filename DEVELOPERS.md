@@ -72,7 +72,8 @@ set in QML replaces the binding to the file, so the wrapper wins.
 ## The settings file
 
 The file is `%LOCALAPPDATA%\YASB\data\avodahrwx.prefs\CONFIG_ID.json`. `CONFIG_ID` is the `id` in the config folder's
-`manifest.json`, such as `john.myconfig`, or `config` when there's no manifest, so each config has a file of its own.
+`manifest.json`, such as `john.myconfig`, or `config` when there's none. The id follows YASB's own rule,
+`login.name` in lower case; any other id counts as none, as it does for YASB. Each config has a file of its own.
 
 It holds one section per addon, named after the addon's id, with only the values that differ from the defaults:
 

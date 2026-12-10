@@ -109,6 +109,14 @@ test("the config id comes from the config's manifest", () => {
     assert.equal(logic.configId('["avodahrwx.catelier"]'), "config")
 })
 
+test("the config id follows YASB's rule: login.name in lower case, or none", () => {
+    for (const id of ["john.frame", "my-login.config2", "a1.b"])
+        assert.equal(logic.configId(JSON.stringify({ id })), id, id)
+    for (const id of ["MyConfig", "myconfig", "John.Frame", "john.Frame", "john.2frame", "john.frame.x", "john_x.frame",
+        "config", "john.my-config", " john.frame", 5])
+        assert.equal(logic.configId(JSON.stringify({ id })), "config", String(id))
+})
+
 test("a section's value, or the default when it doesn't fit", () => {
     assert.equal(logic.valueFor(entry(border), { barBorder: "accent" }), "accent")
     assert.equal(logic.valueFor(entry(border), { barBorder: "loud" }), "muted")

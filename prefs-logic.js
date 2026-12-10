@@ -5,8 +5,11 @@
 var TYPES = ["choice", "toggle", "number"]
 // A choice with up to this many options is a row of buttons; more make a dropdown
 var MAX_BUTTONS = 4
-// An addon id names a section, and a config id names a file, so they may hold only these characters
+// An addon id names a section, so it may hold only these characters
 var ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
+// A config's id, by YASB's own rule for addon ids (ADDON_ID in YASB's file_store.py): login.name in lower case. YASB
+// treats a config whose manifest has any other id as one with no id, and so does Prefs
+var CONFIG_ID = /^[a-z0-9-]+\.[a-z][a-z0-9]*$/
 
 function isObject(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -161,11 +164,12 @@ function gatherItems(items, offers) {
     return { items: result, names: names }
 }
 
-// The config's id, from the text of the config folder's manifest.json, or "config" when it has no usable id
+// The config's id, from the text of the config folder's manifest.json, or "config" when it has none that YASB would
+// accept. A real id always holds a dot, so it can't be "config"
 function configId(manifestText) {
     try {
         var manifest = JSON.parse(manifestText)
-        if (isObject(manifest) && typeof manifest.id === "string" && ID.test(manifest.id))
+        if (isObject(manifest) && typeof manifest.id === "string" && CONFIG_ID.test(manifest.id))
             return manifest.id
     } catch (error) {
         // No manifest, or a broken one

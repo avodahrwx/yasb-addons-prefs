@@ -22,7 +22,7 @@ the user's choices. Prefs also has to announce each Apply to its copies on the o
 small file that authors copy into their addon, and it has to work around both limits:
 
 ```qml
-// 1. Find the config's id, which YASB already knows, by parsing manifest.json again
+// 1. Find the config's id, which YASB already knows, by parsing manifest.json again with a copy of YASB's ADDON_ID
 // 2. Hard-code where YASB keeps another addon's data folder
 readonly property string file: "%LOCALAPPDATA%\\YASB\\data\\avodahrwx.prefs\\" + configId() + ".json"
 // 3. Read again only when Prefs calls the addon's prefsReload() after an Apply. A hand edit shows after yasbc reload
