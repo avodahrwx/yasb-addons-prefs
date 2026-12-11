@@ -955,6 +955,22 @@ Item {
                         Accessible.role: Accessible.RadioButton
                         Accessible.name: modelData.label
                         Accessible.checked: chosen
+                        Accessible.onPressAction: root.setValue(row.entry, modelData.value)
+                        // From the keyboard too: Tab to a swatch, Enter or Space chooses it
+                        activeFocusOnTab: true
+                        Keys.onReturnPressed: root.setValue(row.entry, modelData.value)
+                        Keys.onSpacePressed: root.setValue(row.entry, modelData.value)
+
+                        // A ring round the swatch while the keyboard is on it, apart from the chosen one's border
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.margins: -3
+                            radius: width / 2
+                            color: "transparent"
+                            visible: swatch.activeFocus
+                            border.width: 2
+                            border.color: root.settings.popupTextColor
+                        }
 
                         MouseArea {
                             anchors.fill: parent
