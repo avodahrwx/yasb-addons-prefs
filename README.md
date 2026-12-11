@@ -102,9 +102,20 @@ Prefs reads your config folder's `manifest.json`, and reads and writes only its 
 
 - [YASB](https://github.com/amnweb/yasb): the status bar for Windows that these addons run on.
 - [yasb-addons](https://github.com/amnweb/yasb-addons): the official collection of YASB addons.
+
+### My other YASB projects
+
 - [Catelier](https://github.com/avodahrwx/catelier): a Catppuccin bar for YASB 3, with its Purrlescence theme, Taboret
   layout and widgets for komorebi and GlazeWM. It comes with Prefs, Displays, Drives and Tasks.
+- [Displays](https://github.com/avodahrwx/yasb-addons-displays): switch between Extended, Mirrored and one monitor
+  alone, and set each monitor's brightness and contrast.
 - [Drives](https://github.com/avodahrwx/yasb-addons-drives): how full your drives are and how healthy each disk is.
+- [Tasks](https://github.com/avodahrwx/yasb-addons-tasks): your TickTick or Todoist tasks on the bar.
+- [yasb-uxlint](https://github.com/avodahrwx/yasb-uxlint): renders an addon in other themes, in light and dark mode, on
+  every bar edge and at every display scale, and flags what its users would run into, such as faint text or a popup off
+  the screen.
+
+My other projects are on [my GitHub profile](https://github.com/avodahrwx).
 
 ## License
 
