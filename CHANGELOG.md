@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- The focus ring around a setting's control shows whole. An open section cut it off along its right and bottom edges.
+
 ## Version 2, 2026-12-10
 
 - The panel opens beside the bar when the bar is on the left or right edge of the screen. It used to open on top of it.
