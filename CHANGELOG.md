@@ -7,6 +7,8 @@
 - A number with many steps, such as a port, is a box to type in instead of a slider, and a slider has a mark at each
   step only when it has 20 steps or fewer. A slider drew two marks for every step, which made a panel with a port in it
   very slow to open.
+- On a slider, Shift with an arrow and Page Up and Page Down move ten steps, and Home and End go to the ends. In a
+  number box, Up and Down move a step, and Shift with them or the page keys ten.
 
 ## Version 2, 2026-12-10
 

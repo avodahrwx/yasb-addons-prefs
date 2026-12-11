@@ -289,6 +289,24 @@ function numberControl(entry) {
     return steps <= 20 ? "ticks" : steps <= 100 ? "slider" : "box"
 }
 
+// A number's value after a key, or null for a key that doesn't change it: an arrow moves one step, Shift with an arrow
+// or Page Up and Page Down ten, and Home and End go to the ends. Key codes are Qt's
+var KEYS = { left: 0x01000012, up: 0x01000013, right: 0x01000014, down: 0x01000015, pageUp: 0x01000016,
+             pageDown: 0x01000017, home: 0x01000010, end: 0x01000011 }
+function numberKeyValue(entry, value, key, shift) {
+    if (key === KEYS.home)
+        return entry.min
+    if (key === KEYS.end)
+        return entry.max
+    var steps = key === KEYS.right || key === KEYS.up ? 1 : key === KEYS.left || key === KEYS.down ? -1
+        : key === KEYS.pageUp ? 10 : key === KEYS.pageDown ? -10 : 0
+    if (steps === 0)
+        return null
+    if (shift && Math.abs(steps) === 1)
+        steps *= 10
+    return snapNumber(entry, value + steps * entry.step)
+}
+
 // Pending changes, { entry id: value }, as { addon: { changes: { key: value }, defaults: { key: default } } }
 function changesBySection(entries, pending) {
     var result = {}
@@ -386,5 +404,5 @@ function sectionOpen(saved, title, first) {
 
 if (typeof module !== "undefined")
     module.exports = { checkEntries, gatherItems, configId, parseSettings, sectionOf, valueFor, choiceIndex,
-        choiceLabel, numberText, snapNumber, numberControl, changesBySection, mergeSettings, uncovered, groupEntries, changedCount,
+        choiceLabel, numberText, snapNumber, numberControl, numberKeyValue, changesBySection, mergeSettings, uncovered, groupEntries, changedCount,
         parseOpenSections, sectionOpen, ownedSections, sourceOf, splitChanges }

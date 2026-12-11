@@ -1006,6 +1006,20 @@ Item {
             // in, as a slider can't land on one of thousands of values
             readonly property string numberControl: row.entry.type === "number" ? Logic.numberControl(row.entry) : ""
 
+            // A number's keys, the same on a slider and in a box: an arrow moves one step, Shift with an arrow or Page
+            // Up and Page Down ten, and Home and End go to the ends
+            function numberKey(event: var) {
+                const next = Logic.numberKeyValue(row.entry, row.value, event.key,
+                                                  (event.modifiers & Qt.ShiftModifier) !== 0)
+                if (next === null)
+                    return
+                root.setValue(row.entry, next)
+                // The box doesn't follow the value while it has the keyboard, so it shows the new one itself
+                if (row.numberControl === "box")
+                    numberBox.value = Math.round((next - row.entry.min) / row.entry.step)
+                event.accepted = true
+            }
+
             Slider {
                 id: slider
 
@@ -1019,22 +1033,13 @@ Item {
                 stepSize: row.numberControl === "ticks" ? row.entry.step : 0
                 snapMode: Slider.SnapAlways
                 onMoved: root.setValue(row.entry, Logic.snapNumber(row.entry, value))
-                Keys.onPressed: event => {
-                    if (row.numberControl !== "slider")
-                        return
-                    const by = event.key === Qt.Key_Right || event.key === Qt.Key_Up ? row.entry.step
-                        : event.key === Qt.Key_Left || event.key === Qt.Key_Down ? -row.entry.step
-                        : event.key === Qt.Key_PageUp ? row.entry.step * 10
-                        : event.key === Qt.Key_PageDown ? -row.entry.step * 10 : 0
-                    if (by === 0)
-                        return
-                    root.setValue(row.entry, Logic.snapNumber(row.entry, row.value + by))
-                    event.accepted = true
-                }
+                Keys.onPressed: event => row.numberKey(event)
 
+                // While dragged, the slider keeps where it is, not the value it had before this was first bound
                 Binding on value {
                     when: !slider.pressed
                     value: row.entry.type === "number" ? row.value : 0
+                    restoreMode: Binding.RestoreNone
                 }
             }
 
@@ -1062,10 +1067,14 @@ Item {
                 Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape && numberBox.activeFocus
                     && numberBox.contentItem.text !== numberBox.textFromValue(numberBox.value, numberBox.locale)
                 Keys.onEscapePressed: numberBox.contentItem.text = numberBox.textFromValue(numberBox.value, numberBox.locale)
+                Keys.onPressed: event => row.numberKey(event)
 
+                // While it has the keyboard, the box keeps what it shows, not the value it had before this was first
+                // bound, which was the minimum
                 Binding on value {
                     when: !numberBox.activeFocus || !numberBox.contentItem.activeFocus
                     value: row.numberControl === "box" ? Math.round((row.value - row.entry.min) / row.entry.step) : 0
+                    restoreMode: Binding.RestoreNone
                 }
             }
 

@@ -317,3 +317,17 @@ test("numberControl picks ticks, a plain slider or a box by how many steps a num
     assert.equal(logic.numberControl({ min: 10, max: 3600, step: 10 }), "box")
     assert.equal(logic.numberControl({ min: 1, max: 65535, step: 1 }), "box")
 })
+
+test("numberKeyValue moves a step, ten with Shift or a page key, and to the ends with Home and End", () => {
+    const entry = { min: 0, max: 100, step: 2 }
+    const key = { left: 0x01000012, up: 0x01000013, right: 0x01000014, pageDown: 0x01000017, home: 0x01000010,
+                  end: 0x01000011, tab: 0x01000001 }
+    assert.equal(logic.numberKeyValue(entry, 50, key.right, false), 52)
+    assert.equal(logic.numberKeyValue(entry, 50, key.left, false), 48)
+    assert.equal(logic.numberKeyValue(entry, 50, key.up, true), 70)
+    assert.equal(logic.numberKeyValue(entry, 50, key.pageDown, false), 30)
+    assert.equal(logic.numberKeyValue(entry, 95, key.up, true), 100)
+    assert.equal(logic.numberKeyValue(entry, 50, key.home, false), 0)
+    assert.equal(logic.numberKeyValue(entry, 50, key.end, false), 100)
+    assert.equal(logic.numberKeyValue(entry, 50, key.tab, false), null)
+})
