@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## Version 3, 2026-12-11
 
 - A Collapse all button in the panel's heading closes every section. It shows while one is open.
 - The focus ring around a setting's control shows whole. An open section cut it off along its right and bottom edges.
