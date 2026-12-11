@@ -3,6 +3,10 @@
 ## Unreleased
 
 - The focus ring around a setting's control shows whole. An open section cut it off along its right and bottom edges.
+- Tab scrolls the panel to the control it moves to.
+- A number with many steps, such as a port, is a box to type in instead of a slider, and a slider has a mark at each
+  step only when it has 20 steps or fewer. A slider drew two marks for every step, which made a panel with a port in it
+  very slow to open.
 
 ## Version 2, 2026-12-10
 

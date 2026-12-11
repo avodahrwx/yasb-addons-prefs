@@ -281,6 +281,14 @@ function snapNumber(entry, value) {
     return Number(Math.min(entry.max, snapped).toFixed(10))
 }
 
+// How a number shows: "ticks", a slider with a mark at each step, for up to 20 steps; "slider", one without marks, for
+// up to 100; "box", a box to type in with up and down buttons, for more, where a slider can't land on one value. The
+// style draws two marks a step, so a port's slider would draw 131,070 of them
+function numberControl(entry) {
+    var steps = Math.round((entry.max - entry.min) / entry.step)
+    return steps <= 20 ? "ticks" : steps <= 100 ? "slider" : "box"
+}
+
 // Pending changes, { entry id: value }, as { addon: { changes: { key: value }, defaults: { key: default } } }
 function changesBySection(entries, pending) {
     var result = {}
@@ -378,5 +386,5 @@ function sectionOpen(saved, title, first) {
 
 if (typeof module !== "undefined")
     module.exports = { checkEntries, gatherItems, configId, parseSettings, sectionOf, valueFor, choiceIndex,
-        choiceLabel, numberText, snapNumber, changesBySection, mergeSettings, uncovered, groupEntries, changedCount,
+        choiceLabel, numberText, snapNumber, numberControl, changesBySection, mergeSettings, uncovered, groupEntries, changedCount,
         parseOpenSections, sectionOpen, ownedSections, sourceOf, splitChanges }

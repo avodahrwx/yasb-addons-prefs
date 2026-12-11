@@ -401,7 +401,7 @@ An entry is one setting in the panel:
 | `section` | No | A heading that starts a new section of the panel, which opens and closes. |
 | `hint` | No | One line of help under the setting. |
 | `choices` | For `choice` | The values to choose from. |
-| `min`, `max`, `step` | For `number` | The slider's range and step. The slider snaps to `step`, counted from `min`. |
+| `min`, `max`, `step` | For `number` | The range and step, counted from `min`. Up to 20 steps show as a slider with a mark at each step, up to 100 as a slider without marks, and more as a box to type in, with up and down buttons. |
 | `unit` | No | Text after a number, such as `px`. |
 
 `choices` is a list of plain values, or of objects with a `value` and an optional `label` and `color`. Up to four

@@ -645,6 +645,26 @@ Item {
                     boundsBehavior: Flickable.StopAtBounds
                     ScrollBar.vertical: ScrollBar {}
 
+                    // Tab to a control outside the part of the list that shows scrolls it into view, with room for
+                    // its focus ring
+                    function showFocus() {
+                        const item = list.Window.window?.activeFocusItem ?? null
+                        if (item === null || !rows.contains(rows.mapFromItem(item, 0, 0)))
+                            return
+                        const top = item.mapToItem(list.contentItem, 0, 0).y - 6
+                        const bottom = top + item.height + 12
+                        if (top < list.contentY)
+                            list.contentY = Math.max(0, top)
+                        else if (bottom > list.contentY + list.height)
+                            list.contentY = Math.min(Math.max(0, list.contentHeight - list.height),
+                                                     bottom - list.height)
+                    }
+
+                    Connections {
+                        target: list.Window.window
+                        function onActiveFocusItemChanged() { list.showFocus() }
+                    }
+
                     ColumnLayout {
                         id: rows
 
@@ -862,11 +882,12 @@ Item {
                     font: row.changed ? root.settings.popupStrongFont : root.settings.popupFont
                 }
 
-                // The chosen swatch's name, or a number's value
+                // The chosen swatch's name, or a slider's value; a number box shows its own
                 Text {
                     visible: text !== ""
                     text: row.entry.style === "swatches" ? Logic.choiceLabel(row.entry, row.value)
-                        : row.entry.type === "number" ? Logic.numberText(row.entry, row.value) : ""
+                        : row.entry.type === "number" && row.numberControl !== "box"
+                            ? Logic.numberText(row.entry, row.value) : ""
                     textFormat: Text.PlainText
                     color: root.settings.popupSecondaryTextColor
                     font: root.settings.popupFont
@@ -981,21 +1002,70 @@ Item {
                 }
             }
 
+            // A number with few steps is a slider, with a mark at each step only for up to 20; with many, a box to type
+            // in, as a slider can't land on one of thousands of values
+            readonly property string numberControl: row.entry.type === "number" ? Logic.numberControl(row.entry) : ""
+
             Slider {
                 id: slider
 
                 Layout.fillWidth: true
-                visible: row.entry.type === "number"
+                visible: row.numberControl === "ticks" || row.numberControl === "slider"
                 Accessible.name: row.entry.label
-                from: row.entry.min
-                to: row.entry.max
-                stepSize: row.entry.step
+                from: row.entry.type === "number" ? row.entry.min : 0
+                to: row.entry.type === "number" ? row.entry.max : 1
+                // The style draws two marks for every step, so only a slider with marks gets one; the rest snap
+                // through snapNumber, and the arrow keys move by the setting's step
+                stepSize: row.numberControl === "ticks" ? row.entry.step : 0
                 snapMode: Slider.SnapAlways
                 onMoved: root.setValue(row.entry, Logic.snapNumber(row.entry, value))
+                Keys.onPressed: event => {
+                    if (row.numberControl !== "slider")
+                        return
+                    const by = event.key === Qt.Key_Right || event.key === Qt.Key_Up ? row.entry.step
+                        : event.key === Qt.Key_Left || event.key === Qt.Key_Down ? -row.entry.step
+                        : event.key === Qt.Key_PageUp ? row.entry.step * 10
+                        : event.key === Qt.Key_PageDown ? -row.entry.step * 10 : 0
+                    if (by === 0)
+                        return
+                    root.setValue(row.entry, Logic.snapNumber(row.entry, row.value + by))
+                    event.accepted = true
+                }
 
                 Binding on value {
                     when: !slider.pressed
                     value: row.entry.type === "number" ? row.value : 0
+                }
+            }
+
+            // The box counts steps from min, so a step that isn't a whole number still counts in whole steps
+            SpinBox {
+                id: numberBox
+
+                Layout.fillWidth: true
+                visible: row.numberControl === "box"
+                Accessible.name: row.entry.label
+                editable: true
+                font: root.settings.popupFont
+                from: 0
+                to: row.numberControl === "box" ? Math.round((row.entry.max - row.entry.min) / row.entry.step) : 0
+                // The value with its unit, as a slider shows beside its label
+                textFromValue: (steps, locale) => row.numberControl === "box"
+                    ? Logic.numberText(row.entry, Logic.snapNumber(row.entry, row.entry.min + steps * row.entry.step)) : ""
+                valueFromText: (text, locale) => {
+                    const typed = Number(String(text).replace(/[^0-9.\-]/g, ""))
+                    return isFinite(typed) && String(text).trim() !== ""
+                        ? Math.round((Logic.snapNumber(row.entry, typed) - row.entry.min) / row.entry.step) : numberBox.value
+                }
+                onValueModified: root.setValue(row.entry, Logic.snapNumber(row.entry, row.entry.min + value * row.entry.step))
+                // Escape puts typing away without closing the panel, while the box has the keyboard
+                Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape && numberBox.activeFocus
+                    && numberBox.contentItem.text !== numberBox.textFromValue(numberBox.value, numberBox.locale)
+                Keys.onEscapePressed: numberBox.contentItem.text = numberBox.textFromValue(numberBox.value, numberBox.locale)
+
+                Binding on value {
+                    when: !numberBox.activeFocus || !numberBox.contentItem.activeFocus
+                    value: row.numberControl === "box" ? Math.round((row.value - row.entry.min) / row.entry.step) : 0
                 }
             }
 

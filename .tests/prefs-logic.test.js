@@ -308,3 +308,12 @@ test("split: changes for an addon that keeps its own settings go to it, as plain
     assert.deepEqual(split.file[addon].changes, { barBorder: "none" })
     assert.deepEqual(logic.splitChanges(bySection, {}).owned, {})
 })
+
+test("numberControl picks ticks, a plain slider or a box by how many steps a number has", () => {
+    assert.equal(logic.numberControl({ min: 0, max: 16, step: 2 }), "ticks")
+    assert.equal(logic.numberControl({ min: 0, max: 20, step: 1 }), "ticks")
+    assert.equal(logic.numberControl({ min: 30, max: 100, step: 1 }), "slider")
+    assert.equal(logic.numberControl({ min: 0, max: 100, step: 1 }), "slider")
+    assert.equal(logic.numberControl({ min: 10, max: 3600, step: 10 }), "box")
+    assert.equal(logic.numberControl({ min: 1, max: 65535, step: 1 }), "box")
+})
