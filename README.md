@@ -71,6 +71,7 @@ Confirm that it works:
   with Prefs already set up.
 - [Displays](https://github.com/avodahrwx/yasb-addons-displays): switch between Extended, Mirrored and one monitor
   alone, and set each monitor's brightness and contrast.
+- [Drives](https://github.com/avodahrwx/yasb-addons-drives): how full your drives are and how healthy each disk is.
 - [Tasks](https://github.com/avodahrwx/yasb-addons-tasks): your TickTick or Todoist tasks on the bar.
 
 An addon's own page says whether it supports Prefs.
