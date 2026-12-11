@@ -75,6 +75,16 @@ QtObject {
             console.warn("Prefs: couldn't save which sections are open to " + sectionsFile)
     }
 
+    // Opens or closes the sections under each of these headings at once, and saves which are open
+    function setSectionsOpen(titles: var, open: bool) {
+        const next = Object.assign({}, openSections)
+        for (const title of titles)
+            next[title] = open
+        openSections = next
+        if (!FileStore.write(sectionsFile, JSON.stringify(next, null, 2) + "\n"))
+            console.warn("Prefs: couldn't save which sections are open to " + sectionsFile)
+    }
+
     Component.onCompleted: openSections = Logic.parseOpenSections(
         FileStore.exists(sectionsFile) ? FileStore.read(sectionsFile) : "")
 }

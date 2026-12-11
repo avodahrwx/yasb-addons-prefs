@@ -76,6 +76,8 @@ Item {
         // The chevrons of closed and open sections, from Segoe Fluent Icons
         property string chevronClosed: "\ue76c"
         property string chevronOpen: "\ue70d"
+        // The heading's button that closes every section
+        property string collapseAll: "\uf165"
         // A dropdown's list, like YASB's menus. The style would draw it light or dark by Windows' mode instead
         property color dropdownColor: theme.menu.background
         property color dropdownBorderColor: theme.menu.border
@@ -618,13 +620,41 @@ Item {
                 anchors.fill: parent
                 spacing: 0
 
-                Text {
+                RowLayout {
                     Layout.fillWidth: true
                     Layout.margins: root.settings.popupPadding
-                    text: root.settings.title
-                    textFormat: Text.PlainText
-                    color: root.settings.popupTextColor
-                    font: root.settings.popupTitleFont
+                    spacing: 4
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.settings.title
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        color: root.settings.popupTextColor
+                        font: root.settings.popupTitleFont
+                    }
+
+                    // Closes every section, shown while one is open; a long list of open sections is hard to find
+                    // your way in
+                    ToolButton {
+                        // Each heading, and whether its section is open, the first one open until it's toggled
+                        readonly property var sections: Logic.groupEntries(root.entries)
+                            .map((group, index) => ({ title: group.title,
+                                open: Logic.sectionOpen(PrefsBus.openSections, group.title, index === 0) }))
+                            .filter(section => section.title !== "")
+
+                        visible: sections.some(section => section.open)
+                        text: root.settings.collapseAll
+                        font.family: root.settings.iconFont.family
+                        font.weight: root.settings.iconFont.weight
+                        font.variableAxes: root.settings.iconFont.variableAxes
+                        font.pixelSize: 14
+                        Accessible.name: qsTr("Collapse all")
+                        ToolTip.text: Accessible.name
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 500
+                        onClicked: PrefsBus.setSectionsOpen(sections.map(section => section.title), false)
+                    }
                 }
 
                 Rectangle {

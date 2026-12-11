@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A Collapse all button in the panel's heading closes every section. It shows while one is open.
 - The focus ring around a setting's control shows whole. An open section cut it off along its right and bottom edges.
 - Tab scrolls the panel to the control it moves to.
 - A number with many steps, such as a port, is a box to type in instead of a slider, and a slider has a mark at each
